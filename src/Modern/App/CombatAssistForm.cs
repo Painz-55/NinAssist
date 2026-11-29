@@ -71,7 +71,7 @@ internal sealed class CombatAssistForm : Form
 		{
 			AutoSize = true,
 			MaximumSize = new Size(590, 0),
-			Text = "Fan usa a distância configurável do AA e sua largura própria. Se necessário, gira para o alvo, espera a direção observada e só então envia a tecla de AA. Tool mantém seu alcance/largura separados. Hisuy Fan indisponível. Sem garantia de acerto."
+			Text = "Fan usa a distância configurável do AA e sua largura própria. Se necessário, gira para o alvo, espera a direção observada e só então envia a tecla de AA. Tool mantém seu alcance/largura separados. Sem garantia de acerto."
 		});
 		NumericUpDown aaDelay = Number("Intervalo entre tentativas de AA (ms)", settings.AttackIntervalMs, 80m, 60000m);
 		ComboBox tool = Key("Tecla do slot da shuriken/Tool na hotbar", settings.ToolKey, modifier: false);

@@ -589,6 +589,7 @@ public sealed class ReadOnlyGameStateProvider : IGameStateProvider, IDisposable
 			"C3F7DF26A0C00D72291DEFC67F219BD54909AE9062160329DE4AD6956110CB72" => ("bfh79MUAUg04A0AkOIDe.XueWakUAoTIroqRVa3KM", "AwCUSQuJJUb"),
 			"5F1A25276A4FF5AC42C58E55B491191ECD0240F1C8202190A57E199CA4F59634" => ("Nvx4GuISaVJTgraaxmuY.ddoPbRISG5UMbcXPLWJC", "rU0I2D0I0yb"),
 			"349E3190B1D5CB27E10E8CB88AD2402857567989BB069115B80B264060DAB525" => ("qM9Z8LrxmrrBo1XcjmiL.ckkW2irxY8qGNKVIijDw", "NaHWqrTa5P1"),
+			"04C20C738088F6A0A15DAFA337320AEAE3124BD60E922C6521ECD154186FB716" => ("rClNjHFrqSMhocfyw3Bu.mKENL7FrCQNL9dP0yHgC", "fBuFpEFmNKe"),
 			_ => ("", ""),
 		};
 		if (tuple.Item1.Length == 0)
@@ -641,7 +642,7 @@ public sealed class ReadOnlyGameStateProvider : IGameStateProvider, IDisposable
 				RenderViewStatus = (((object)renderViewObservation == null) ? "Câmera visual não calibrada neste mapa" : "Câmera visual calibrada no mapa 190");
 				return renderViewObservation;
 			}
-			if (Profile.Sha256 == "349E3190B1D5CB27E10E8CB88AD2402857567989BB069115B80B264060DAB525")
+			if (Profile.Sha256 is "349E3190B1D5CB27E10E8CB88AD2402857567989BB069115B80B264060DAB525" or "04C20C738088F6A0A15DAFA337320AEAE3124BD60E922C6521ECD154186FB716")
 			{
 				RenderViewStatus = map == 190 ? "View Steam candidata; alinhamento visual pendente" : "View Steam não calibrada neste mapa";
 				return map == 190 ? new RenderViewObservation(num, num2, num3, num4) : null;

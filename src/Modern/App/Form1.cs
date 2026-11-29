@@ -277,14 +277,14 @@ public sealed class Form1 : Form
 		TableLayoutPanel tableLayoutPanel3 = new TableLayoutPanel
 		{
 			Dock = DockStyle.Fill,
-			ColumnCount = 10,
+			ColumnCount = 9,
 			RowCount = 2,
 			BackColor = Bg,
 			Padding = new Padding(0, 4, 0, 2)
 		};
-		for (int num = 0; num < 10; num++)
+		for (int num = 0; num < 9; num++)
 		{
-			tableLayoutPanel3.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 10f));
+			tableLayoutPanel3.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / 9f));
 		}
 		tableLayoutPanel3.RowStyles.Add(new RowStyle(SizeType.Absolute, 82f));
 		tableLayoutPanel3.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
@@ -320,12 +320,17 @@ public sealed class Form1 : Form
 		{
 			ToggleSubPunish();
 		};
-		_btnCombat = MakeModuleButton("AUTO AA", on: false);
+		_btnCombat = MakeModuleButton("AUTO AA + TOOL", on: false);
 		_btnCombat.Click += delegate
 		{
 			object tag = _btnCombat.Tag;
 			bool flag = !(tag is bool) || !(bool)tag;
-			_btnCombat.Tag = _ctx?.SetAttackEnabled(flag) ?? false;
+			bool attack = _config.CombatAssist.UseAttack && (_ctx?.SetAttackEnabled(flag) ?? false);
+			bool tool = _config.CombatAssist.UseTool && (_ctx?.SetToolEnabled(flag) ?? false);
+			if (!flag || !attack) _ctx?.SetAttackEnabled(false);
+			if (!flag || !tool) _ctx?.SetToolEnabled(false);
+			_btnCombat.Tag = attack || tool;
+			_btnTool.Tag = tool;
 			RefreshModuleButtons();
 		};
 		_btnSmartTarget = MakeModuleButton("SMART TARGET", on: false);
@@ -398,14 +403,13 @@ public sealed class Form1 : Form
 		tableLayoutPanel3.Controls.Add(_btnCastTurn, 1, 0);
 		tableLayoutPanel3.Controls.Add(_btnSubPunish, 2, 0);
 		tableLayoutPanel3.Controls.Add(_btnCombat, 3, 0);
-		tableLayoutPanel3.Controls.Add(_btnTool, 4, 0);
-		tableLayoutPanel3.Controls.Add(_btnFollow, 5, 0);
-		tableLayoutPanel3.Controls.Add(_btnStamina, 6, 0);
-		tableLayoutPanel3.Controls.Add(_btnAutoTarget, 7, 0);
-		tableLayoutPanel3.Controls.Add(_btnSmartTarget, 8, 0);
-		tableLayoutPanel3.Controls.Add(button2, 9, 0);
+		tableLayoutPanel3.Controls.Add(_btnFollow, 4, 0);
+		tableLayoutPanel3.Controls.Add(_btnStamina, 5, 0);
+		tableLayoutPanel3.Controls.Add(_btnAutoTarget, 6, 0);
+		tableLayoutPanel3.Controls.Add(_btnSmartTarget, 7, 0);
+		tableLayoutPanel3.Controls.Add(button2, 8, 0);
 		tableLayoutPanel3.Controls.Add(_lblProvider, 0, 1);
-		tableLayoutPanel3.SetColumnSpan(_lblProvider, 10);
+		tableLayoutPanel3.SetColumnSpan(_lblProvider, 9);
 		tableLayoutPanel.Controls.Add(tableLayoutPanel3, 0, 1);
 		TableLayoutPanel tableLayoutPanel4 = new TableLayoutPanel
 		{
@@ -742,15 +746,18 @@ public sealed class Form1 : Form
 		AddCard(0, 0, "AUTO TURNING", () => $"Ativação: {string.Join(" / ", _config.Live.TurnActivationKeys)}\nTeclas de giro", () => ConfigureModule(ModuleSettingsFeature.AutoTurning));
 		AddCard(1, 0, "AUTO CAST TURN", () => $"{_config.AutoCastTurn.TargetMode} · {_config.AutoCastTurn.LeadTimeMs} ms\nExcluídos: {_config.AutoCastTurn.ExcludedSpellIds.Length}", ConfigureCastTurn);
 		AddCard(2, 0, "SUBPUNISH", () => $"Combo: {string.Join(" → ", _config.Live.PunishKeys)}\nModo: {_config.Live.PunishMode}", () => ConfigureModule(ModuleSettingsFeature.SubPunish));
-		AddCard(0, 1, "AUTO AA", () => $"{_config.CombatAssist.AttackMode} · {_config.CombatAssist.AttackKey}\nRaio: {_config.CombatAssist.WeaponRadius:0.#} tiles", () => ConfigureModule(ModuleSettingsFeature.AutoAttack));
-		AddCard(1, 1, "AUTO TOOL", () => $"{_config.CombatAssist.ToolKey} · {_config.CombatAssist.ToolRange:0.#} tiles\nIntervalo: {_config.CombatAssist.ToolIntervalMs} ms", () => ConfigureModule(ModuleSettingsFeature.Tool));
+		AddCard(0, 1, "AUTO AA + TOOL", () =>
+			$"AA {_config.CombatAssist.AttackMode} · {_config.CombatAssist.AttackKey} · {_config.CombatAssist.WeaponRadius:0.#} tiles / Tool {_config.CombatAssist.ToolKey} · {_config.CombatAssist.ToolRange:0.#} tiles\n" +
+			$"Intervalos: AA {_config.CombatAssist.AttackIntervalMs} ms / Tool {_config.CombatAssist.ToolIntervalMs} ms\n" +
+			$"Ações ativadas: AA={_config.CombatAssist.UseAttack}, Tool={_config.CombatAssist.UseTool}",
+			() => ConfigureModule(ModuleSettingsFeature.AutoAttack), span: 2);
 		AddCard(2, 1, "AUTO FOLLOW", () => $"Segurar: {_config.CombatAssist.FollowHoldKey}\nParar: {_config.CombatAssist.FollowStopDistance:0.#} tiles", () => ConfigureModule(ModuleSettingsFeature.Follow));
 		AddCard(0, 2, "AUTO STAMINA", () => $"Desligar <{_config.CombatAssist.StaminaDisableBelowPercent}% · religar >{_config.CombatAssist.StaminaEnableAbovePercent}%\nRun: {(_ctx?.StaminaBindingValid == true ? "validado" : "verifique tecla / modo")}", () => ConfigureModule(ModuleSettingsFeature.Stamina));
 		AddCard(1, 2, "AUTO TARGET", () => $"Memória experimental · raio: {_config.AutoTarget.RadiusTiles:0.#} tiles\nIgnorar própria vila: {(_config.AutoTarget.IgnoreSameVillage ? "sim" : "não")}", ConfigureAutoTarget);
 		AddCard(2, 2, "SMART TARGET", () => $"Segurar {_config.SmartTarget.HoldKey} · raio: {_config.SmartTarget.RadiusTiles:0.#} tiles\nOutras vilas conhecidas", ConfigureSmartTarget);
 		return grid;
 
-		void AddCard(int column, int row, string title, Func<string> summary, Action configure)
+		void AddCard(int column, int row, string title, Func<string> summary, Action configure, int span = 1)
 		{
 			var card = new TableLayoutPanel
 			{
@@ -782,6 +789,7 @@ public sealed class Form1 : Form
 			edit.Click += (_, _) => configure();
 			card.Controls.Add(edit, 0, 2);
 			grid.Controls.Add(card, column, row);
+			if (span > 1) grid.SetColumnSpan(card, span);
 		}
 	}
 
@@ -1511,8 +1519,7 @@ public sealed class Form1 : Form
 		RefreshModuleButton(_btnAutoTarget, "AUTO TARGET");
 		RefreshModuleButton(_btnSmartTarget, "SMART TARGET");
 		RefreshModuleButton(_btnSubPunish, "SUBPUNISH TAI/ÁGUA");
-		RefreshModuleButton(_btnCombat, "AUTO AA");
-		RefreshModuleButton(_btnTool, "AUTO TOOL");
+		RefreshModuleButton(_btnCombat, "AUTO AA + TOOL");
 		RefreshModuleButton(_btnFollow, "AUTO FOLLOW");
 		RefreshModuleButton(_btnStamina, "AUTO STAMINA");
 	}

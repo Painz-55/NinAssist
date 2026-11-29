@@ -157,9 +157,11 @@ public sealed class AutoCastTurnEngine
         Status = $"Auto Cast Turn: cast {cast.SpellId} · {Math.Max(0, remaining)} ms restantes";
         if (remaining <= 0) { _consumed = true; Status = "Auto Cast Turn: janela final perdida; sem giro atrasado"; return; }
         if (!InFinalWindow || !_sawEarlierProgress || _samples < 2) return;
-        var desired = Desired(frame);
-        if (desired == Direction.None)
-        { Status = "Auto Cast Turn: direção cardinal/alvo não observados; sem giro"; return; }
+		var desired = Desired(frame);
+		if (desired == Direction.None)
+		{ Status = frame.Snapshot.Player.Facing == Direction.None
+			? "Auto Cast Turn: direção cardinal indisponível durante movimento diagonal; pare antes da janela final; sem giro inseguro"
+			: "Auto Cast Turn: alvo/direção não observados; sem giro"; return; }
         if (desired == frame.Snapshot.Player.Facing)
         { Status = "Auto Cast Turn: alinhado; vigiando direção até o fim do cast"; return; }
         // Correct only observed drift, not a busy-loop on the same/pre-command snapshot.

@@ -236,6 +236,20 @@ public static class SignedProfileCatalog
 				property3.GetProperty("Index").GetString() == "mpsVI6aspnF";
 			if (flag4 && text == "57668CBF395C8A503ABA85C8D7181D5712701F7C88ADF5B6EA49EF54DCEEEC89" && !currentSteamTrial)
 				throw new InvalidOperationException("Current Steam trial restricted to observed target schema and core inputs");
+			bool newSteamTrial = flag4 && text == "04C20C738088F6A0A15DAFA337320AEAE3124BD60E922C6521ECD154186FB716" &&
+				text2 == "38E0E8DCDBCE69283C864F105707DCA9304E668090D96B8BFD661BCAAC3FD186" &&
+				item.GetProperty("Id").GetString() == "LOCAL TRIAL Steam Raizen 04C20C73 2026-11-29" &&
+				property4.EnumerateArray().Select(a => a.GetString()).SequenceEqual(new[] { "Turning", "Punish", "Attack", "Tool", "Follow", "Stamina", "CastTurning", "TargetMemory" }) &&
+				item.GetProperty("ValidatedAttackModes").EnumerateArray().Select(a => a.GetString()).SequenceEqual(new[] { "Melee", "Fan" }) &&
+				item.GetProperty("PunishComboValidated").GetBoolean() && item.GetProperty("PunishComboRequiresTarget").GetBoolean() &&
+				property3.ValueKind == JsonValueKind.Object && property3.GetProperty("PlayerKind").GetInt32() == 1 &&
+				property3.GetProperty("GlobalObject").GetString() == "cJu1q9SNnGA" &&
+				property3.GetProperty("Kind").GetString() == "uKbfB8cNZT6" && property3.GetProperty("Index").GetString() == "YHGfBBQwQjk";
+			if (flag4 && text == "04C20C738088F6A0A15DAFA337320AEAE3124BD60E922C6521ECD154186FB716" && !newSteamTrial)
+				throw new InvalidOperationException("New Steam trial restricted to exact build, target schema and integrated input list");
+			if (!flag4 && text == "04C20C738088F6A0A15DAFA337320AEAE3124BD60E922C6521ECD154186FB716" &&
+				item.GetProperty("ActuationValidated").GetBoolean())
+				throw new InvalidOperationException("New Steam build has no approved official actuation profile");
 			bool currentSteamOfficial = !flag4 && item.GetProperty("ActuationValidated").GetBoolean() &&
 				text == "57668CBF395C8A503ABA85C8D7181D5712701F7C88ADF5B6EA49EF54DCEEEC89" &&
 				text2 == "4DB42166C9D1919083E5B03757B9E8D166145E9C39A410AC22415F1D71171DEB" &&
@@ -265,7 +279,7 @@ public static class SignedProfileCatalog
 				text == "349E3190B1D5CB27E10E8CB88AD2402857567989BB069115B80B264060DAB525" && !steamOfficial)
 				throw new InvalidOperationException("Steam official profile must be restricted to validated core and exact target schema");
 			if (property4.EnumerateArray().Any(a => a.GetString() == "TargetMemory") &&
-				(text != "5F1A25276A4FF5AC42C58E55B491191ECD0240F1C8202190A57E199CA4F59634" && !targetTrial && !steamOfficial && !currentSteamTrial && !currentSteamOfficial &&
+				(text != "5F1A25276A4FF5AC42C58E55B491191ECD0240F1C8202190A57E199CA4F59634" && !targetTrial && !steamOfficial && !currentSteamTrial && !currentSteamOfficial && !newSteamTrial &&
 				 !(flag4 && text == "349E3190B1D5CB27E10E8CB88AD2402857567989BB069115B80B264060DAB525" &&
 				   item.GetProperty("Id").GetString() is "LOCAL TRIAL Steam Raizen TargetMemory 2026-11-26" or "LOCAL TRIAL Steam Integrated Raizen 2026-11-26") ||
 				 property3.ValueKind != JsonValueKind.Object || property3.GetProperty("PlayerKind").GetInt32() != 1))
@@ -286,7 +300,6 @@ public static class SignedProfileCatalog
 					{
 					case "Melee":
 					case "Fan":
-					case "HisuyFan":
 						flag6 = true;
 						break;
 					default:
