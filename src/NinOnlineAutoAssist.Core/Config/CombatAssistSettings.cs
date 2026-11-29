@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 namespace NinOnlineAutoAssist.Core.Config;
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
+// HisuyFan remains only to deserialize older user JSON; it has no active combat path.
 public enum AutoAttackMode { Melee, Fan, HisuyFan }
 
 public sealed record CombatAssistSettings
@@ -40,7 +41,8 @@ public sealed record CombatAssistSettings
 
     public void Validate()
     {
-        if (!Enum.IsDefined(AttackMode)) throw new ArgumentException("Modo de AA inválido: Melee, Fan ou Hisuy Fan.");
+        if (AttackMode is not (AutoAttackMode.Melee or AutoAttackMode.Fan))
+            throw new ArgumentException("Modo de AA inválido: use Melee ou Fan.");
         foreach (var range in new[] { FanRange, HisuyFanRange })
             if (!double.IsFinite(range) || range is <= 0 or > 30) throw new ArgumentException("Alcance de Fan/Hisuy Fan deve ser >0 e <=30 tiles.");
         foreach (var width in new[] { FanHalfWidth, HisuyFanHalfWidth })

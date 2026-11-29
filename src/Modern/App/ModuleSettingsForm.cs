@@ -22,8 +22,7 @@ internal sealed class ModuleSettingsForm : Form
 		{
 			ModuleSettingsFeature.AutoTurning => "Auto Turning — teclas de ativação",
 			ModuleSettingsFeature.SubPunish => "SubPunish — combo e tempos",
-			ModuleSettingsFeature.AutoAttack => "Auto Ataque — AA",
-			ModuleSettingsFeature.Tool => "Auto Tool — shuriken/kunai",
+			ModuleSettingsFeature.AutoAttack or ModuleSettingsFeature.Tool => "Auto AA + Tool — configuração conjunta",
 			ModuleSettingsFeature.Follow => "Auto Follow — movimento",
 			_ => "Auto Stamina — corrida",
 		};
@@ -105,10 +104,13 @@ internal sealed class ModuleSettingsForm : Form
 				break;
 			}
 			case ModuleSettingsFeature.AutoAttack:
+			case ModuleSettingsFeature.Tool:
 			{
-				Note("AA usa o binding Attack. Distâncias filtram tentativas; não comprovam acerto.");
+				Note("AA usa Attack; Tool usa o slot da hotbar da shuriken/kunai, nunca ThrowWeapon. Cada ação mantém alcance, intervalo e permissão próprios.");
 				var use = new CheckBox { Text = "Usar AA quando o módulo estiver ON", Checked = combat.UseAttack, AutoSize = true };
 				content.Controls.Add(use);
+				var useTool = new CheckBox { Text = "Usar Tool quando o módulo estiver ON", Checked = combat.UseTool, AutoSize = true };
+				content.Controls.Add(useTool);
 				var key = Key("Tecla do AA:", combat.AttackKey, false);
 				Note("Geometria:");
 				var mode = new ComboBox { Width = 230, DropDownStyle = ComboBoxStyle.DropDownList };
@@ -117,25 +119,22 @@ internal sealed class ModuleSettingsForm : Form
 				content.Controls.Add(mode);
 				var range = Number("Distância do AA (tiles):", (decimal)combat.WeaponRadius, 0.1m, 30, 2);
 				var width = Number("Meia-largura Fan (tiles):", (decimal)combat.EffectiveFanHalfWidth, 0.01m, 10, 2);
+				var widthLabel = content.Controls[content.Controls.Count - 2];
+				void UpdateFanWidth() => widthLabel.Visible = width.Visible = mode.SelectedIndex == (int)AutoAttackMode.Fan;
+				mode.SelectedIndexChanged += (_, _) => UpdateFanWidth();
+				UpdateFanWidth();
 				var interval = Number("Intervalo de AA (ms):", combat.AttackIntervalMs, 80, 60000);
+				var toolKey = Key("Tecla da Tool:", combat.ToolKey, false);
+				var toolRange = Number("Alcance reto da Tool (tiles):", (decimal)combat.ToolRange, 0.1m, 30, 2);
+				var toolWidth = Number("Meia-largura da Tool (tiles):", (decimal)combat.ToolHalfWidth, 0.01m, 1, 2);
+				var toolInterval = Number("Intervalo de Tool (ms):", combat.ToolIntervalMs, 80, 60000);
 				save = () => CombatSettings = combat with { UseAttack = use.Checked,
+					UseTool = useTool.Checked, ToolKey = toolKey.SelectedItem?.ToString() ?? "",
+					ToolRange = (double)toolRange.Value, ToolHalfWidth = (double)toolWidth.Value,
+					ToolIntervalMs = (long)toolInterval.Value,
 					AttackKey = key.SelectedItem?.ToString() ?? "", AttackMode = (AutoAttackMode)mode.SelectedIndex,
 					WeaponRadius = (double)range.Value, FanProjectileHalfWidth = (double)width.Value,
 					AttackIntervalMs = (long)interval.Value };
-				break;
-			}
-			case ModuleSettingsFeature.Tool:
-			{
-				Note("Tool usa o slot da hotbar da shuriken/kunai, nunca ThrowWeapon. Configure AA em sua própria tela.");
-				var use = new CheckBox { Text = "Usar Tool quando o módulo estiver ON", Checked = combat.UseTool, AutoSize = true };
-				content.Controls.Add(use);
-				var key = Key("Tecla da Tool:", combat.ToolKey, false);
-				var range = Number("Alcance reto (tiles):", (decimal)combat.ToolRange, 0.1m, 30, 2);
-				var width = Number("Meia-largura (tiles):", (decimal)combat.ToolHalfWidth, 0.01m, 1, 2);
-				var interval = Number("Intervalo de Tool (ms):", combat.ToolIntervalMs, 80, 60000);
-				save = () => CombatSettings = combat with { UseTool = use.Checked, ToolKey = key.SelectedItem?.ToString() ?? "",
-					ToolRange = (double)range.Value, ToolHalfWidth = (double)width.Value,
-					ToolIntervalMs = (long)interval.Value };
 				break;
 			}
 			case ModuleSettingsFeature.Follow:

@@ -85,7 +85,6 @@ public static class CombatGeometry
 			(num3, num4) = settings.AttackMode switch
 			{
 				AutoAttackMode.Fan => (settings.WeaponRadius, settings.EffectiveFanHalfWidth),
-				AutoAttackMode.HisuyFan => (settings.HisuyFanRange, settings.HisuyFanHalfWidth),
 				_ => (double.NaN, double.NaN),
 			};
 		}
@@ -117,7 +116,6 @@ public static class CombatGeometry
 		{
 			AutoAttackMode.Melee => $"Melee radial <= {settings.WeaponRadius} tiles",
 			AutoAttackMode.Fan => $"Fan reto <= {settings.WeaponRadius}, meia-largura {settings.EffectiveFanHalfWidth} tiles (tecla AA)",
-			AutoAttackMode.HisuyFan => $"Hisuy Fan frontal <= {settings.HisuyFanRange}, meia-largura {settings.HisuyFanHalfWidth} tiles",
 			_ => "AA inválido/bloqueado",
 		};
 	}

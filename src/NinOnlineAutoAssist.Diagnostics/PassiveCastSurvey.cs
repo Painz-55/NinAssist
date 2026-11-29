@@ -61,6 +61,9 @@ public static class PassiveCastSurvey
                     var obj = globals.GetStaticFieldByName(selected.GlobalObject)!.ReadObject(domain);
                     current["T:Kind"] = obj.IsNull ? 0 : obj.ReadField<int>(selected.Kind);
                     current["T:Index"] = obj.IsNull ? 0 : obj.ReadField<int>(selected.Index);
+                    if (!obj.IsNull)
+                        foreach (var field in obj.Type!.Fields.Where(f => f.Type?.Name == "System.Int32").Take(8))
+                            current["T:" + field.Name] = field.Read<int>(obj.Address, false);
                     current["T:ReadError"] = 0;
                 }
                 catch { current["T:ReadError"] = 1; }
@@ -75,7 +78,7 @@ public static class PassiveCastSurvey
                     var buff = buffs.GetObjectValue(i);
                     if (buff.IsNull || buff.ReadField<int>(profile.BuffActive) != 1) continue;
                     active++;
-                    if (buff.ReadStringField(profile.BuffName, 128) == "Substitution Technique")
+                    if (buff.ReadStringField(profile.BuffName, 128) is "Water Substitution Technique" or "Substitution Technique")
                         substitution = buff.ReadField<int>(profile.BuffDuration);
                 }
                 current["B:ActiveCount"] = active;

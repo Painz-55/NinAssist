@@ -21,19 +21,14 @@ public sealed class FanAttackTests
     [InlineData(AutoAttackMode.Fan, Direction.Down, 0.2, 2.5)]
     [InlineData(AutoAttackMode.Fan, Direction.Left, -2.5, 0.2)]
     [InlineData(AutoAttackMode.Fan, Direction.Right, 2.5, 0.2)]
-    [InlineData(AutoAttackMode.HisuyFan, Direction.Up, 0.9, -2.5)]
-    [InlineData(AutoAttackMode.HisuyFan, Direction.Down, 0.9, 2.5)]
-    [InlineData(AutoAttackMode.HisuyFan, Direction.Left, -2.5, 0.9)]
-    [InlineData(AutoAttackMode.HisuyFan, Direction.Right, 2.5, 0.9)]
     public void RangedAttackUsesForwardCorridorInAllFourDirections(AutoAttackMode mode, Direction facing, double x, double y)
     {
         Assert.True(CombatGeometry.InRange(Frame(x, y, facing), CombatAction.Attack, Settings(mode)));
-        Assert.Equal(mode == AutoAttackMode.Fan, CombatGeometry.InRange(Frame(x, y, facing), CombatAction.Tool, Settings(mode)));
+        Assert.True(CombatGeometry.InRange(Frame(x, y, facing), CombatAction.Tool, Settings(mode)));
     }
 
     [Theory]
     [InlineData(AutoAttackMode.Fan)]
-    [InlineData(AutoAttackMode.HisuyFan)]
     public void RangedProfilesNeverAttackBehindSidewaysOrWithUnknownFacing(AutoAttackMode mode)
     {
         foreach (var frame in new[] { Frame(-1, 0), Frame(0, 0), Frame(0, 1), Frame(1, 0, Direction.None) })
@@ -50,9 +45,7 @@ public sealed class FanAttackTests
         Assert.True(CombatGeometry.InRange(Frame(4, 0.3), CombatAction.Attack, fan with { FanRange = 1, FanHalfWidth = 0.01 }));
         Assert.False(CombatGeometry.InRange(Frame(4, 0), CombatAction.Attack, fan with { WeaponRadius = 2 }));
         Assert.True(CombatGeometry.InRange(Frame(4, 0), CombatAction.Tool, fan with { WeaponRadius = 2 }));
-        Assert.True(CombatGeometry.InRange(Frame(3, 1), CombatAction.Attack, Settings(AutoAttackMode.HisuyFan)));
-        Assert.False(CombatGeometry.InRange(Frame(3.01, 0), CombatAction.Attack, Settings(AutoAttackMode.HisuyFan)));
-        Assert.False(CombatGeometry.InRange(Frame(2, 1.01), CombatAction.Attack, Settings(AutoAttackMode.HisuyFan)));
+        Assert.False(CombatGeometry.InRange(Frame(3, 1), CombatAction.Attack, Settings(AutoAttackMode.HisuyFan)));
     }
 
     [Fact]
@@ -102,26 +95,10 @@ public sealed class FanAttackTests
     }
 
     [Fact]
-    public void HisuyAttackTurnsFirstAndWaitsForObservedFacing()
+    public void LegacyHisuyModeCannotStartAnAttackEngine()
     {
-        var clock = new SimulatedClock(100);
-        var history = new List<string>();
-        long? turnedAt = null;
-        var engine = new AutoAttackToolEngine(clock, Settings(AutoAttackMode.HisuyFan) with { UseTool = false }, (action, key) =>
-        { history.Add(key); return ActionResult.Ok(); }, (frame, desired) =>
-        {
-            if (turnedAt is { } at && frame.CapturedAtMs <= at) return ActionResult.Deferred("nova leitura");
-            if (frame.Snapshot.Player.Facing == desired) return ActionResult.Ok();
-            history.Add($"Turn {desired}"); turnedAt = clock.NowMs;
-            return ActionResult.Deferred("aguardando direção");
-        });
-        // Target to the left is in range only after a real left-facing observation.
-        engine.Update(Frame(-2, 0, at: 100), true, false);
-        engine.Update(Frame(-2, 0, Direction.Left, at: 100), true, false);
-        Assert.Equal(new[] { "Turn Left" }, history);
-        clock.Advance(1);
-        engine.Update(Frame(-2, 0, Direction.Left, at: 101), true, false);
-        Assert.Equal(new[] { "Turn Left", "A" }, history);
+        Assert.Throws<ArgumentException>(() => new AutoAttackToolEngine(new SimulatedClock(100),
+            Settings(AutoAttackMode.HisuyFan), (_, _) => throw new Exception("input sent")));
     }
 
     [Fact]
@@ -188,7 +165,7 @@ public sealed class FanAttackTests
     {
         foreach (var settings in new[] { Settings((AutoAttackMode)99), Settings(AutoAttackMode.Fan) with { FanProjectileHalfWidth = 0 },
             Settings(AutoAttackMode.Fan) with { FanProjectileHalfWidth = double.PositiveInfinity }, Settings(AutoAttackMode.Fan) with { FanRange = double.NaN },
-            Settings(AutoAttackMode.Fan) with { FanHalfWidth = 0 }, Settings(AutoAttackMode.HisuyFan) with { HisuyFanRange = 0 },
+             Settings(AutoAttackMode.Fan) with { FanHalfWidth = 0 }, Settings(AutoAttackMode.HisuyFan),
             Settings(AutoAttackMode.HisuyFan) with { HisuyFanHalfWidth = double.PositiveInfinity } })
             Assert.Throws<ArgumentException>(settings.Validate);
         Assert.False(CombatGeometry.InRange(Frame(1, 0), CombatAction.Attack, Settings((AutoAttackMode)99)));
@@ -203,10 +180,11 @@ public sealed class FanAttackTests
             File.WriteAllText(path, "{}");
             var config = ConfigLoader.Load(path);
             Assert.Equal(AutoAttackMode.Melee, config.CombatAssist.AttackMode);
-            ConfigLoader.Save(path, config with { CombatAssist = Settings(AutoAttackMode.HisuyFan) with
-                { FanRange = 8, FanHalfWidth = 0.8, HisuyFanRange = 2.5, HisuyFanHalfWidth = 1.3 } });
+            File.WriteAllText(path, "{\"CombatAssist\":{\"AttackMode\":\"HisuyFan\",\"FanRange\":8,\"FanHalfWidth\":0.8,\"HisuyFanRange\":2.5,\"HisuyFanHalfWidth\":1.3}}");
+            var original = File.ReadAllText(path);
             var saved = ConfigLoader.Load(path).CombatAssist;
-            Assert.Equal(AutoAttackMode.HisuyFan, saved.AttackMode);
+            Assert.Equal(AutoAttackMode.Fan, saved.AttackMode);
+            Assert.Equal(original, File.ReadAllText(path));
             Assert.Equal(8, saved.FanRange); Assert.Equal(0.8, saved.FanHalfWidth);
             Assert.Equal(2.5, saved.HisuyFanRange); Assert.Equal(1.3, saved.HisuyFanHalfWidth);
             Assert.Null(saved.FanProjectileHalfWidth);

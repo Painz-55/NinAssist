@@ -53,12 +53,10 @@ public static class CombatGeometry
         if (action == CombatAction.Attack && settings.AttackMode == AutoAttackMode.Melee)
             return dx * dx + dy * dy <= settings.WeaponRadius * settings.WeaponRadius;
         // Fan keeps the straight facing filter, with AA's configurable range and its own width.
-        // Hisuy remains a legacy mode with separate geometry, blocked by signed profiles.
         var (range, width) = action == CombatAction.Tool
             ? (settings.ToolRange, settings.ToolHalfWidth) : settings.AttackMode switch
         {
             AutoAttackMode.Fan => (settings.WeaponRadius, settings.EffectiveFanHalfWidth),
-            AutoAttackMode.HisuyFan => (settings.HisuyFanRange, settings.HisuyFanHalfWidth),
             _ => (double.NaN, double.NaN)
         };
         var (forward, lateral) = player.Facing switch
@@ -74,7 +72,6 @@ public static class CombatGeometry
     {
         AutoAttackMode.Melee => $"Melee radial <= {settings.WeaponRadius} tiles",
         AutoAttackMode.Fan => $"Fan reto <= {settings.WeaponRadius}, meia-largura {settings.EffectiveFanHalfWidth} tiles (tecla AA)",
-        AutoAttackMode.HisuyFan => $"Hisuy Fan frontal <= {settings.HisuyFanRange}, meia-largura {settings.HisuyFanHalfWidth} tiles",
         _ => "AA inválido/bloqueado"
     };
 }
@@ -117,7 +114,7 @@ public sealed class AutoAttackToolEngine
         if (!attack && !tool) { Status = frontalFresh ? "AA/Tool: aguardando intervalo/alcance/alinhamento frontal"
             : "AA/Tool: aguardando leitura rápida de direção (sem gastar intervalo)"; return; }
         var selected = tool && (!attack || _preferTool) ? CombatAction.Tool : CombatAction.Attack;
-        if (selected == CombatAction.Attack && _settings.AttackMode is AutoAttackMode.Fan or AutoAttackMode.HisuyFan)
+        if (selected == CombatAction.Attack && _settings.AttackMode == AutoAttackMode.Fan)
         {
             var prepared = _prepareAttack!(frame, attackDirection);
             if (!prepared.Accepted) { Status = $"AA {_settings.AttackMode}: {prepared.Reason}"; return; }

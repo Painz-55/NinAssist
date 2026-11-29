@@ -189,6 +189,10 @@ public static class ConfigLoader
             return new AutoAssistConfig(); // safe defaults: modules and offensive input disabled
         var json = File.ReadAllText(path);
         var loaded = JsonSerializer.Deserialize<AutoAssistConfig>(json, Json) ?? new AutoAssistConfig();
+        // Legacy Hisuy JSON remains readable, but never activates a separate attack path.
+        // The user's file is not rewritten until they explicitly save settings.
+        if (loaded.CombatAssist.AttackMode == AutoAttackMode.HisuyFan)
+            loaded = loaded with { CombatAssist = loaded.CombatAssist with { AttackMode = AutoAttackMode.Fan } };
         return loaded.Live.PunishMode == LivePunishMode.AnchoredExperimental
             ? loaded with { Live = loaded.Live with { PunishMode = LivePunishMode.Legacy, AllowCounterAttackSequence = false } }
             : loaded;
@@ -202,5 +206,6 @@ public static class ConfigLoader
     }
 
     public static void Save(string path, AutoAssistConfig config) =>
-        File.WriteAllText(path, JsonSerializer.Serialize(config, Json));
+        File.WriteAllText(path, JsonSerializer.Serialize(config with { CombatAssist = config.CombatAssist with
+        { AttackMode = config.CombatAssist.AttackMode == AutoAttackMode.HisuyFan ? AutoAttackMode.Fan : config.CombatAssist.AttackMode } }, Json));
 }

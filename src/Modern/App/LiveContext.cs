@@ -47,6 +47,10 @@ public sealed class LiveContext : IDisposable
 	private string? _comboTargetId;
 
 	private Task? _reader;
+	private Task? _mapReader;
+	private ReadOnlyGameStateProvider? _mapProvider;
+	private long _lastSlowCoreLogAt;
+	private long _lastSlowMapLogAt;
 
 	private LiveFrame? _frame;
 
@@ -123,6 +127,8 @@ public sealed class LiveContext : IDisposable
 	private volatile bool _overlayEnabled;
 
 	private AppFeature SubFeature => AppFeature.SubPunishLegacy;
+	private bool WaterOnlySubProfile => Provider?.Profile is { Sha256: "04C20C738088F6A0A15DAFA337320AEAE3124BD60E922C6521ECD154186FB716", CommonSha256: "38E0E8DCDBCE69283C864F105707DCA9304E668090D96B8BFD661BCAAC3FD186" };
+	private bool EligibleSubSource(string name) => WaterOnlySubProfile ? name == SubstitutionBuffs.Water : SubstitutionBuffs.IsPunishEligible(name);
 
 	private int AccessMask => Enum.GetValues<AppFeature>().Aggregate(0, (int mask, AppFeature feature) => (!_access.Allows(feature)) ? mask : (mask | (1 << (int)feature)));
 
@@ -181,13 +187,13 @@ public sealed class LiveContext : IDisposable
 	{
 		get
 		{
-			FullMapFrame? map = Provider?.FullMap;
+			FullMapFrame? map = _mapProvider?.FullMap;
 			LiveFrame? frame = Frame;
 			return map != null && frame != null && map.Map == frame.Map ? map : null;
 		}
 	}
 
-	public string FullMapStatus => Provider?.FullMapStatus ?? "Desconectado / mapa indisponível";
+	public string FullMapStatus => _mapProvider?.FullMapStatus ?? "Desconectado / mapa indisponível";
 
 	public string MapPlayersStatus
 	{
@@ -197,7 +203,7 @@ public sealed class LiveContext : IDisposable
 			object obj;
 			if ((object)mapPlayers == null)
 			{
-				obj = Provider?.MapPlayersStatus;
+				obj = _mapProvider?.MapPlayersStatus;
 				if (obj == null)
 				{
 					return "Desconectado / lista indisponível";
@@ -365,6 +371,15 @@ public sealed class LiveContext : IDisposable
 				}
 			}
 			Provider = new ReadOnlyGameStateProvider(id, detectCharacterAutomatically ? "" : config.Live.CharacterName, _clock);
+			if (_access.Allows(AppFeature.MapPlayers))
+			{
+				// Independent CLR reader: map scans must not extend the critical input frame.
+				_mapProvider = new ReadOnlyGameStateProvider(id, detectCharacterAutomatically ? "" : config.Live.CharacterName, _clock);
+				if (_mapProvider.Profile.Sha256 != Provider.Profile.Sha256 ||
+					_mapProvider.Profile.CommonSha256 != Provider.Profile.CommonSha256 ||
+					_mapProvider.Profile.Id != Provider.Profile.Id)
+					throw new InvalidOperationException("Map reader profile differs from primary reader");
+			}
 			Log.Log(LogLevel.Info, $"Perfil detectado: {Provider.Profile.Id}; instalação: {Provider.GameDirectory}; hashes do par verificados");
 			if (Provider.Profile.ExperimentalTrial)
 			{
@@ -424,7 +439,7 @@ public sealed class LiveContext : IDisposable
 				TriggerDelayMs = config.Live.PunishTriggerDelayMs,
 				SecondToThirdMs = config.Live.PunishSecondToThirdMs,
 				SequenceTimeoutMs = config.Live.PunishSequenceTimeoutMs,
-				EligibleSources = new string[2] { "Speed Mirage Technique", "Water Substitution Technique" }
+				EligibleSources = WaterOnlySubProfile ? new[] { SubstitutionBuffs.Water } : new[] { SubstitutionBuffs.Tai, SubstitutionBuffs.Water }
 			}, Log);
 			Log.Log(LogLevel.Info, "Modo escolhido: " + LivePunishFactory.Name(config.Live.PunishMode) + "; motores mutuamente exclusivos; início OFF");
 			Combat = new AutoAttackToolEngine(_clock, config.CombatAssist, DispatchCombat, PrepareFanAttack);
@@ -481,6 +496,59 @@ public sealed class LiveContext : IDisposable
 					return result;
 				}
 			});
+			if (_mapProvider != null)
+			{
+				_mapReader = Task.Run(async () =>
+				{
+					try
+					{
+						while (!_stop.IsCancellationRequested)
+						{
+							LiveFrame? current = Frame;
+							MapPlayersFrame? previous = Volatile.Read(ref _mapPlayers);
+							bool allowed = _access.Allows(AppFeature.MapPlayers);
+							bool urgent = _autoTargetEnabled || (_smartTargetEnabled && SmartHoldDown);
+							int interval = urgent ? 100 : (_castTurnEnabled || _combatEnabled) ? 350 : 200;
+							bool due = allowed && current != null &&
+								(previous == null || previous.Map != current.Map || previous.LocalId != current.Snapshot.Player.Id ||
+								 _clock.NowMs - previous.CapturedAtMs >= interval);
+							bool casting = current?.Cast?.Active == true && _castTurnEnabled &&
+								Config.AutoCastTurn.TargetMode != CastTurnTargetMode.Nearest;
+							if (due && !_subReadBurst && !casting)
+							{
+								_mapProvider.ReadMapPlayers = true;
+								_mapProvider.ReadFullMap = !urgent && current!.Cast?.Active != true &&
+									_mapProvider.FullMap?.Map != current.Map;
+								_mapProvider.GetSnapshot();
+								LiveFrame? read = _mapProvider.Frame;
+								if (read != null && read.ReadDurationMs >= 100 &&
+									_clock.NowMs - _lastSlowMapLogAt >= 5000)
+								{
+									_lastSlowMapLogAt = _clock.NowMs;
+									Log.Log(LogLevel.Debug, $"Leitura secundária: {read.ReadDurationMs} ms; jogadores/mapa fora do frame principal", EventOrigin.Observed);
+								}
+								MapPlayersFrame? players = _mapProvider.MapPlayers;
+								// Never publish a list from an invalidated identity or a different map.
+								if (read != null && players != null && players.Map == read.Map &&
+									players.LocalId == read.Snapshot.Player.Id)
+									Volatile.Write(ref _mapPlayers, players);
+								else
+									Volatile.Write(ref _mapPlayers, null);
+							}
+						else if (!allowed || current == null)
+							Volatile.Write(ref _mapPlayers, null);
+						await Task.Delay(due ? 5 : 20, _stop.Token).ConfigureAwait(false);
+						}
+					}
+					catch (OperationCanceledException) { }
+					catch (Exception ex)
+					{
+						Volatile.Write(ref _mapPlayers, null);
+						Log.Log(LogLevel.Warning, "Leitura secundária do mapa interrompida: " + ex.Message);
+					}
+					finally { _mapProvider.Dispose(); }
+				});
+			}
 			_reader = Task.Run(async delegate
 			{
 				try
@@ -501,21 +569,20 @@ public sealed class LiveContext : IDisposable
 						bool flag2 = (byte)num != 0;
 						NavigationFrame navigationFrame = Volatile.Read(in liveContext._navigation);
 						liveContext.Provider.ReadNavigation = !liveContext._subReadBurst && !flag2 && flag && ((object)navigationFrame == null || navigationFrame.Map != Volatile.Read(in liveContext._frame)?.Map || liveContext._clock.NowMs - navigationFrame.CapturedAtMs >= 100);
-						MapPlayersFrame mapPlayersFrame = Volatile.Read(in liveContext._mapPlayers);
-						int playerRefreshMs = (liveContext._autoTargetEnabled || (liveContext._smartTargetEnabled && liveContext.SmartHoldDown)) ? 100 :
-							(liveContext._castTurnEnabled || liveContext._combatEnabled) ? 350 : liveContext._overlayEnabled ? 100 : 200;
-						liveContext.Provider.ReadMapPlayers = !liveContext._subReadBurst && (!flag2 || (liveContext._castTurnEnabled && liveContext.Config.AutoCastTurn.TargetMode == CastTurnTargetMode.Nearest)) && liveContext._access.Allows(AppFeature.MapPlayers) && ((object)mapPlayersFrame == null || mapPlayersFrame.Map != Volatile.Read(in liveContext._frame)?.Map || liveContext._clock.NowMs - mapPlayersFrame.CapturedAtMs >= playerRefreshMs);
-						liveContext.Provider.ReadFullMap = !liveContext._subReadBurst && !flag2 && liveContext._access.Allows(AppFeature.MapPlayers) && liveContext.Provider.FullMap?.Map != Volatile.Read(in liveContext._frame)?.Map;
+						liveContext.Provider.ReadMapPlayers = false;
+						liveContext.Provider.ReadFullMap = false;
 						if (!liveContext._access.Allows(AppFeature.MapPlayers))
 						{
 							Volatile.Write(ref liveContext._mapPlayers, null);
 						}
 						liveContext.Provider.GetSnapshot();
-						if (liveContext.Provider.ReadMapPlayers)
-						{
-							Volatile.Write(ref liveContext._mapPlayers, liveContext.Provider.MapPlayers);
-						}
 						LiveFrame frame3 = liveContext.Provider.Frame;
+						if (frame3 != null && frame3.ReadDurationMs >= 100 &&
+							liveContext._clock.NowMs - liveContext._lastSlowCoreLogAt >= 5000)
+						{
+							liveContext._lastSlowCoreLogAt = liveContext._clock.NowMs;
+							liveContext.Log.Log(LogLevel.Debug, $"Leitura principal lenta: {frame3.ReadDurationMs} ms; navegação={liveContext.Provider.ReadNavigation}", EventOrigin.Observed);
+						}
 						if ((object)frame3 != null && liveContext._access.Allows(AppFeature.MapPlayers))
 						{
 							MapPlayersFrame mapPlayersFrame2 = Volatile.Read(in liveContext._mapPlayers);
@@ -553,7 +620,7 @@ public sealed class LiveContext : IDisposable
 									goto IL_04a6;
 								}
 							}
-							num2 = ((liveContext._combatEnabled || flag || (liveContext._subEnabled && liveContext.CounterAttackAuthorized && ((liveContext.Provider.Frame?.ObservedActiveBuffs.Any((ObservedBuff b) => SubstitutionBuffs.IsPunishEligible(b.Name)) ?? false) || liveContext._subReadBurst)) || (liveContext._autoEnabled && liveContext.Config.Live.TurnActivationKeys.Any((string k) => LiveInputController.IsDown(LiveKeySettings.Keys[k])))) ? 1 : 0);
+							num2 = ((liveContext._combatEnabled || flag || (liveContext._subEnabled && liveContext.CounterAttackAuthorized && ((liveContext.Provider.Frame?.ObservedActiveBuffs.Any((ObservedBuff b) => liveContext.EligibleSubSource(b.Name)) ?? false) || liveContext._subReadBurst)) || (liveContext._autoEnabled && liveContext.Config.Live.TurnActivationKeys.Any((string k) => LiveInputController.IsDown(LiveKeySettings.Keys[k])))) ? 1 : 0);
 						}
 						else
 						{
@@ -584,6 +651,7 @@ public sealed class LiveContext : IDisposable
 		{
 			_automation?.Dispose();
 			_targetWriter?.Dispose();
+			_mapProvider?.Dispose();
 			_automation = null;
 			_connectionStatus = ex.Message;
 			Provider?.Dispose();
@@ -825,9 +893,9 @@ public sealed class LiveContext : IDisposable
 		if (kind == LiveInputKind.Punish)
 		{
 			ILivePunishEngine? punish = Punish;
-			if (punish != null && punish.State == EarlyPunishState.Executing && (Punish.TriggerSources.Count == 0 || Punish.TriggerSources.Any((string source) => !SubstitutionBuffs.IsPunishEligible(source))))
+			if (punish != null && punish.State == EarlyPunishState.Executing && (Punish.TriggerSources.Count == 0 || Punish.TriggerSources.Any((string source) => !EligibleSubSource(source))))
 			{
-				return new SafetyDecision(Allowed: false, "SubPunish exige remoção de Sub Tai ou Água; Sub normal não dispara combo");
+				return new SafetyDecision(Allowed: false, WaterOnlySubProfile ? "SubPunish exige consumo de Água nesta build" : "SubPunish exige remoção de Sub Tai ou Água; Sub normal não dispara combo");
 			}
 		}
 		if (kind == LiveInputKind.Attack && !Provider.Profile.ApprovesAttackMode(Config.CombatAssist.AttackMode.ToString()))
@@ -1319,7 +1387,10 @@ public sealed class LiveContext : IDisposable
 			select b.Name into n
 			orderby n
 			select n);
-		if (_lastBuffPresence != buffObservation.Presence || _lastBuffNames != text)
+		// A brief null frame between two valid reads is not a buff removal. Keep the
+		// safety gate fail-closed, but avoid flooding the UI and file with Unknown/Inactive pairs.
+		if (!(buffObservation.Presence == BuffPresence.Unknown && _lastBuffPresence == BuffPresence.Inactive && Frame == null) &&
+			(_lastBuffPresence != buffObservation.Presence || _lastBuffNames != text))
 		{
 			_lastBuffPresence = buffObservation.Presence;
 			_lastBuffNames = text;
@@ -1379,7 +1450,7 @@ public sealed class LiveContext : IDisposable
 		bool flag3;
 		if (flag)
 		{
-			flag2 = frame?.ObservedActiveBuffs.Any((ObservedBuff b) => SubstitutionBuffs.IsPunishEligible(b.Name)) ?? false;
+			flag2 = frame?.ObservedActiveBuffs.Any((ObservedBuff b) => EligibleSubSource(b.Name)) ?? false;
 			if (!flag2)
 			{
 				EarlyPunishState? earlyPunishState = Punish?.State;
@@ -1510,6 +1581,7 @@ public sealed class LiveContext : IDisposable
 				_input?.Dispose();
 			}
 			_reader?.GetAwaiter().GetResult();
+			_mapReader?.GetAwaiter().GetResult();
 			_automation?.Dispose();
 			_targetWriter?.Dispose();
 			lock (_automationLock)

@@ -66,10 +66,11 @@ public static class CandidateStructureProbe
                     Integers = o.Type?.Fields.Where(f => f.Type?.Name == "System.Int32")
                         .Select(f => new { f.Name, Value = f.Read<int>(o.Address, false) }).ToArray() }).ToArray() : null,
             SelectedIsNull = selected is null || selected.Value.IsNull,
+            SelectedAddress = selected is { IsNull: false } addressObject ? $"0x{addressObject.Address:X}" : null,
             SelectedFields = Fields(selected?.Type),
             SelectedIntegers = selected is { IsNull: false } obj ? obj.Type?.Fields
                 .Where(f => f.Type?.Name == "System.Int32")
-                .Select(f => new { f.Name, Value = f.Read<int>(obj.Address, false) }).ToArray() : null,
+                .Select(f => new { f.Name, f.Offset, Value = f.Read<int>(obj.Address, false) }).ToArray() : null,
             MapFields = Fields(map?.Type),
             MapIntegers = map is { IsNull: false } mapObject ? mapObject.Type?.Fields
                 .Where(f => f.Type?.Name == "System.Int32")

@@ -51,6 +51,15 @@ internal static class LocalTrialPolicy
 			currentSteam.ValidatedAttackModes.Length == 0 &&
 			currentSteam.SelectedTarget is { GlobalObject: "Ku0ZF1aWYsJ", Kind: "nJ5VIOJ8p8E", Index: "mpsVI6aspnF", PlayerKind: 1 })
 			return true;
+		if (profile is { ExternalProfile: true, ExperimentalTrial: true, ActuationValidated: false,
+			Sha256: "04C20C738088F6A0A15DAFA337320AEAE3124BD60E922C6521ECD154186FB716",
+			CommonSha256: "38E0E8DCDBCE69283C864F105707DCA9304E668090D96B8BFD661BCAAC3FD186",
+			Id: "LOCAL TRIAL Steam Raizen 04C20C73 2026-11-29",
+			PunishComboValidated: true, PunishComboRequiresTarget: true } newSteam &&
+			newSteam.ValidatedInputKinds.SequenceEqual(["Turning", "Punish", "Attack", "Tool", "Follow", "Stamina", "CastTurning", "TargetMemory"]) &&
+			newSteam.ValidatedAttackModes.SequenceEqual(["Melee", "Fan"]) &&
+			newSteam.SelectedTarget is { GlobalObject: "cJu1q9SNnGA", Kind: "uKbfB8cNZT6", Index: "YHGfBBQwQjk", PlayerKind: 1 })
+			return true;
 		return false;
 	}
 }

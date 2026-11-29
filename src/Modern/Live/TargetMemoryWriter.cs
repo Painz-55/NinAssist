@@ -36,6 +36,8 @@ public sealed class TargetMemoryWriter : IDisposable
 	private const string CurrentSteamTrialHash = "57668CBF395C8A503ABA85C8D7181D5712701F7C88ADF5B6EA49EF54DCEEEC89";
 	private const string CurrentSteamTrialCommonHash = "4DB42166C9D1919083E5B03757B9E8D166145E9C39A410AC22415F1D71171DEB";
 	private const string CurrentSteamOfficialId = "Nin Online Steam 57668CBF (validated core; restricted)";
+	private const string NewSteamHash = "04C20C738088F6A0A15DAFA337320AEAE3124BD60E922C6521ECD154186FB716";
+	private const string NewSteamCommonHash = "38E0E8DCDBCE69283C864F105707DCA9304E668090D96B8BFD661BCAAC3FD186";
 
 	[DllImport("kernel32.dll", SetLastError = true)]
 	private static extern nint OpenProcess(uint access, bool inherit, int pid);
@@ -75,7 +77,13 @@ public sealed class TargetMemoryWriter : IDisposable
 			profile.ValidatedInputKinds.SequenceEqual(["Turning", "Stamina", "TargetMemory"]) &&
 			profile.ValidatedAttackModes.Length == 0 &&
 			profile.SelectedTarget is { GlobalObject: "Ku0ZF1aWYsJ", Kind: "nJ5VIOJ8p8E", Index: "mpsVI6aspnF", PlayerKind: 1 };
-		bool trial = steamTrial || standaloneTrial || currentSteamTrial;
+		bool newSteamTrial = profile is { ExternalProfile: true, ExperimentalTrial: true, ActuationValidated: false,
+			Id: "LOCAL TRIAL Steam Raizen 04C20C73 2026-11-29", PunishComboValidated: true, PunishComboRequiresTarget: true } &&
+			profile.Sha256 == NewSteamHash && profile.CommonSha256 == NewSteamCommonHash &&
+			profile.ValidatedInputKinds.SequenceEqual(["Turning", "Punish", "Attack", "Tool", "Follow", "Stamina", "CastTurning", "TargetMemory"]) &&
+			profile.ValidatedAttackModes.SequenceEqual(["Melee", "Fan"]) &&
+			profile.SelectedTarget is { GlobalObject: "cJu1q9SNnGA", Kind: "uKbfB8cNZT6", Index: "YHGfBBQwQjk", PlayerKind: 1 };
+		bool trial = steamTrial || standaloneTrial || currentSteamTrial || newSteamTrial;
 		bool steamOfficial = profile is { ExternalProfile: true, ExperimentalTrial: false, ActuationValidated: true,
 			Id: SteamOfficialId, PunishComboValidated: false } &&
 			profile.Sha256 == SteamTrialHash && profile.CommonSha256 == SteamTrialCommonHash &&
@@ -89,7 +97,7 @@ public sealed class TargetMemoryWriter : IDisposable
 			profile.ValidatedAttackModes.Length == 0 &&
 			profile.SelectedTarget is { GlobalObject: "Ku0ZF1aWYsJ", Kind: "nJ5VIOJ8p8E", Index: "mpsVI6aspnF", PlayerKind: 1 };
 		bool restrictedLayout = trial || steamOfficial || currentSteamOfficial;
-		bool steamLayout = steamTrial || steamOfficial || currentSteamTrial || currentSteamOfficial;
+		bool steamLayout = steamTrial || steamOfficial || currentSteamTrial || currentSteamOfficial || newSteamTrial;
 		if (profile is null || frame is null || candidate is null || gate is null ||
 			!profile.ExternalProfile || !(profile.ActuationValidated && !profile.ExperimentalTrial || trial) ||
 			!profile.ValidatedInputKinds.Contains(nameof(LiveInputKind.TargetMemory), StringComparer.Ordinal) ||
@@ -99,7 +107,7 @@ public sealed class TargetMemoryWriter : IDisposable
 		if (restrictedLayout && (frame.Map != 190 || frame.PlayerName != "Raizen Kaen" ||
 			frame.Snapshot.Player.Id.Split(':').LastOrDefault() != "Raizen Kaen"))
 			return ActionResult.Rejected("Steam restrita a Raizen no mapa 190");
-		if (currentSteamTrial && candidate.Id.Split(':').LastOrDefault() != "KageSlayer")
+		if ((currentSteamTrial || newSteamTrial) && candidate.Id.Split(':').LastOrDefault() != "KageSlayer")
 			return ActionResult.Rejected("Ensaio Steam restrito a KageSlayer; nenhum outro alvo autorizado");
 		if (trial && (_trialWriteCount >= 2 || _trialWriteCount == 1 && !_trialFirstConfirmed))
 			return ActionResult.Rejected("Ensaio local aguardando confirmação ou limite de duas escritas atingido");
@@ -182,8 +190,8 @@ public sealed class TargetMemoryWriter : IDisposable
 			int indexOffset = selected.Type.GetFieldByName(fields.Index)!.Offset;
 			if (kindOffset != 0 || indexOffset != sizeof(int))
 				return ActionResult.Rejected("Campos do alvo não são contíguos");
-			string historyKind = currentSteamTrial || currentSteamOfficial ? "EwDVI4LnAjl" : steamLayout ? "KXvYjpqD9OL" : "KZxYx3XP1Gd";
-			string historyIndex = currentSteamTrial || currentSteamOfficial ? "IMJVI173va0" : steamLayout ? "hPDYjEat2my" : "MCWYxSJiKSc";
+			string historyKind = newSteamTrial ? "T19fBY4Bpgo" : currentSteamTrial || currentSteamOfficial ? "EwDVI4LnAjl" : steamLayout ? "KXvYjpqD9OL" : "KZxYx3XP1Gd";
+			string historyIndex = newSteamTrial ? "LMdfBsyVCyr" : currentSteamTrial || currentSteamOfficial ? "IMJVI173va0" : steamLayout ? "hPDYjEat2my" : "MCWYxSJiKSc";
 			if (restrictedLayout && (selected.Type.GetFieldByName(historyKind)?.Offset != 8 ||
 				selected.Type.GetFieldByName(historyIndex)?.Offset != 12 ||
 				selected.Type.GetFieldByName(historyKind)?.Type?.Name != "System.Int32" ||

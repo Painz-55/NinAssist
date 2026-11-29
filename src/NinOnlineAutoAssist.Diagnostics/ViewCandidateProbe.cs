@@ -36,6 +36,8 @@ public static class ViewCandidateProbe
                 => (Owner: "Nvx4GuISaVJTgraaxmuY.ddoPbRISG5UMbcXPLWJC", Fields: new[] { "VlSI2dlUpTI", "rU0I2D0I0yb" }),
             "349E3190B1D5CB27E10E8CB88AD2402857567989BB069115B80B264060DAB525"
                 => (Owner: "qM9Z8LrxmrrBo1XcjmiL.ckkW2irxY8qGNKVIijDw", Fields: new[] { "yvlWCSGQI05", "NaHWqrTa5P1" }),
+            "04C20C738088F6A0A15DAFA337320AEAE3124BD60E922C6521ECD154186FB716"
+                => (Owner: "rClNjHFrqSMhocfyw3Bu.mKENL7FrCQNL9dP0yHgC", Fields: new[] { "fBuFpEFmNKe" }),
             _ => throw new InvalidOperationException("View owner is build-specific; no fallback")
         };
         using var target = DataTarget.AttachToProcess(pid, suspend: false);

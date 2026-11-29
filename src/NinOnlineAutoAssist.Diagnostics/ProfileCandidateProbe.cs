@@ -71,7 +71,7 @@ public static class ProfileCandidateProbe
                                     catch (InvalidOperationException) { return new { f.Name, Value = (object?)null }; }
                                 }).Where(x => x.Value is not null).ToArray(),
                                 RootIndexCandidates = type!.StaticFields.Where(f => f.Type?.Name == "System.Int32" && f.IsInitialized(domain))
-                                    .Select(f => new { f.Name, Value = f.Read<int>(domain) })
+                                     .Select(f => new { f.Name, Value = f.Read<int>(domain), Address = $"0x{f.GetAddress(domain):X}" })
                                     .Where(x => x.Value == i || x.Value == i + 1).ToArray(),
                                 ActorFieldSchema = element.Fields.Select(f => new { f.Name, Type = f.Type?.Name }).ToArray() });
                         }
@@ -98,7 +98,8 @@ public static class ProfileCandidateProbe
                     {
                         var value = field.Read<int>(domain);
                         if (value == index || value == index + 1)
-                            indexCandidates.Add(new { Type = type.Name, Field = field.Name, Value = value });
+                            indexCandidates.Add(new { Type = type.Name, Field = field.Name, Value = value,
+                                Address = $"0x{field.GetAddress(domain):X}" });
                     }
                     catch (InvalidOperationException) { }
                 }

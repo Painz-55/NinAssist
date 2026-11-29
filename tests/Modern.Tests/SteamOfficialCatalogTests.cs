@@ -7,6 +7,33 @@ namespace Modern.Tests;
 public class SteamOfficialCatalogTests
 {
     [Fact]
+    public void NewBuildTrialRequiresExactSignedScopeAndCannotBecomeOfficialWithoutValidation()
+    {
+        var trial = GameMemoryProfile.Updated20261104 with
+        {
+            Id = "LOCAL TRIAL Steam Raizen 04C20C73 2026-11-29",
+            Sha256 = "04C20C738088F6A0A15DAFA337320AEAE3124BD60E922C6521ECD154186FB716",
+            CommonSha256 = "38E0E8DCDBCE69283C864F105707DCA9304E668090D96B8BFD661BCAAC3FD186",
+            ExternalProfile = true, ExperimentalTrial = true, ActuationValidated = false,
+            ValidatedInputKinds = ["Turning", "Punish", "Attack", "Tool", "Follow", "Stamina", "CastTurning", "TargetMemory"],
+            ValidatedAttackModes = ["Melee", "Fan"], PunishComboValidated = true, PunishComboRequiresTarget = true,
+            SelectedIndex = null, SelectedTarget = new("cJu1q9SNnGA", "uKbfB8cNZT6", "YHGfBBQwQjk", 1)
+        };
+        GameMemoryProfile? Verify(GameMemoryProfile candidate)
+        {
+            using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+            var payload = JsonSerializer.SerializeToUtf8Bytes(new { schema = 1, profiles = new[] { candidate } });
+            return SignedProfileCatalog.VerifyAndSelect(payload, key.SignData(payload, HashAlgorithmName.SHA256),
+                key.ExportSubjectPublicKeyInfoPem(), candidate.Sha256, candidate.CommonSha256);
+        }
+        Assert.NotNull(Verify(trial));
+        Assert.Throws<InvalidOperationException>(() => Verify(trial with { SelectedTarget = trial.SelectedTarget! with { Index = "wrong" } }));
+        Assert.Throws<InvalidOperationException>(() => Verify(trial with { ValidatedAttackModes = ["Melee"] }));
+        Assert.Throws<InvalidOperationException>(() => Verify(trial with { CommonSha256 = new string('0', 64) }));
+        Assert.Throws<InvalidOperationException>(() => Verify(trial with { ExperimentalTrial = false, ActuationValidated = true, Id = "official" }));
+    }
+
+    [Fact]
     public void CurrentSteamPackagedProfileHasValidSignatureAndRestrictedCore()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "compatibility", "package-profiles.json");

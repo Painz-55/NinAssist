@@ -58,7 +58,7 @@ internal sealed class CombatAssistForm : Form
         attackMode.SelectedIndexChanged += (_, _) => RefreshAttackMode();
         RefreshAttackMode();
         content.Controls.Add(new Label { AutoSize = true, MaximumSize = new Size(590, 0),
-            Text = "Fan usa a distância configurável do AA e sua largura própria. Se necessário, gira para o alvo, espera a direção observada e só então envia a tecla de AA. Tool mantém seu alcance/largura separados. Hisuy Fan indisponível. Sem garantia de acerto." });
+            Text = "Fan usa a distância configurável do AA e sua largura própria. Se necessário, gira para o alvo, espera a direção observada e só então envia a tecla de AA. Tool mantém seu alcance/largura separados. Sem garantia de acerto." });
         var aaDelay = Number("Intervalo entre tentativas de AA (ms)", settings.AttackIntervalMs, 80, 60000);
         var tool = Key("Tecla do slot da shuriken/Tool na hotbar", settings.ToolKey, false);
         var range = Number("Alcance reto da Tool (tiles)", (decimal)settings.ToolRange, 0.1m, 30, 2);

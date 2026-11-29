@@ -32,6 +32,15 @@ if ($currentSteam.Count -gt 1 -or @($currentSteam | Where-Object {
     $_.Facing -ne 'JLqVBnE8AGm' -or $_.Village -ne 'LVaVBYIhYqD'
 }).Count -ne 0) { throw 'Perfil Steam atual do pacote excede a validação restrita.' }
 if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw 'Use uma versão estável nova: 1.1.0, 1.1.1 etc.' }
+if ($Version -eq '1.2.6') {
+    if ($currentSteam.Count -ne 1 -or
+        (@($currentSteam[0].ValidatedInputKinds) -join ',') -ne 'Turning,Punish,Attack,Tool,Follow,Stamina,CastTurning,TargetMemory' -or
+        (@($currentSteam[0].ValidatedAttackModes) -join ',') -ne 'Melee,Fan' -or
+        $currentSteam[0].PunishComboValidated -ne $true -or
+        $currentSteam[0].PunishComboRequiresTarget -ne $true) {
+        throw 'v1.2.6 exige perfil exato com todos os módulos visíveis validados; não publicar release parcial.'
+    }
+}
 if ($RepositoryUrl -notmatch '^https://github\.com/[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}/?$') { throw 'Informe a URL HTTPS do repositório PÚBLICO de releases, sem token.' }
 if (-not $FirebaseConfigPath) { $FirebaseConfigPath = Join-Path $root 'firebase.config.json' }
 $config = Get-Content -Raw -LiteralPath $FirebaseConfigPath | ConvertFrom-Json
