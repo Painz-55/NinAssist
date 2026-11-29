@@ -747,17 +747,17 @@ public sealed class Form1 : Form
 		AddCard(1, 0, "AUTO CAST TURN", () => $"{_config.AutoCastTurn.TargetMode} · {_config.AutoCastTurn.LeadTimeMs} ms\nExcluídos: {_config.AutoCastTurn.ExcludedSpellIds.Length}", ConfigureCastTurn);
 		AddCard(2, 0, "SUBPUNISH", () => $"Combo: {string.Join(" → ", _config.Live.PunishKeys)}\nModo: {_config.Live.PunishMode}", () => ConfigureModule(ModuleSettingsFeature.SubPunish));
 		AddCard(0, 1, "AUTO AA + TOOL", () =>
-			$"AA {_config.CombatAssist.AttackMode} · {_config.CombatAssist.AttackKey} · {_config.CombatAssist.WeaponRadius:0.#} tiles / Tool {_config.CombatAssist.ToolKey} · {_config.CombatAssist.ToolRange:0.#} tiles\n" +
-			$"Intervalos: AA {_config.CombatAssist.AttackIntervalMs} ms / Tool {_config.CombatAssist.ToolIntervalMs} ms\n" +
-			$"Ações ativadas: AA={_config.CombatAssist.UseAttack}, Tool={_config.CombatAssist.UseTool}",
-			() => ConfigureModule(ModuleSettingsFeature.AutoAttack), span: 2);
-		AddCard(2, 1, "AUTO FOLLOW", () => $"Segurar: {_config.CombatAssist.FollowHoldKey}\nParar: {_config.CombatAssist.FollowStopDistance:0.#} tiles", () => ConfigureModule(ModuleSettingsFeature.Follow));
-		AddCard(0, 2, "AUTO STAMINA", () => $"Desligar <{_config.CombatAssist.StaminaDisableBelowPercent}% · religar >{_config.CombatAssist.StaminaEnableAbovePercent}%\nRun: {(_ctx?.StaminaBindingValid == true ? "validado" : "verifique tecla / modo")}", () => ConfigureModule(ModuleSettingsFeature.Stamina));
-		AddCard(1, 2, "AUTO TARGET", () => $"Memória experimental · raio: {_config.AutoTarget.RadiusTiles:0.#} tiles\nIgnorar própria vila: {(_config.AutoTarget.IgnoreSameVillage ? "sim" : "não")}", ConfigureAutoTarget);
-		AddCard(2, 2, "SMART TARGET", () => $"Segurar {_config.SmartTarget.HoldKey} · raio: {_config.SmartTarget.RadiusTiles:0.#} tiles\nOutras vilas conhecidas", ConfigureSmartTarget);
+			$"AA {_config.CombatAssist.AttackMode} · {_config.CombatAssist.AttackKey} · {_config.CombatAssist.WeaponRadius:0.#} / Tool {_config.CombatAssist.ToolKey} · {_config.CombatAssist.ToolRange:0.#} tiles\n" +
+			$"AA {_config.CombatAssist.AttackIntervalMs} ms · Tool {_config.CombatAssist.ToolIntervalMs} ms\n" +
+			$"Ativos: AA={_config.CombatAssist.UseAttack}, Tool={_config.CombatAssist.UseTool}",
+			() => ConfigureModule(ModuleSettingsFeature.AutoAttack));
+		AddCard(1, 1, "AUTO FOLLOW", () => $"Segurar: {_config.CombatAssist.FollowHoldKey}\nParar: {_config.CombatAssist.FollowStopDistance:0.#} tiles", () => ConfigureModule(ModuleSettingsFeature.Follow));
+		AddCard(2, 1, "AUTO STAMINA", () => $"Desligar <{_config.CombatAssist.StaminaDisableBelowPercent}% · religar >{_config.CombatAssist.StaminaEnableAbovePercent}%\nRun: {(_ctx?.StaminaBindingValid == true ? "validado" : "verifique tecla / modo")}", () => ConfigureModule(ModuleSettingsFeature.Stamina));
+		AddCard(0, 2, "AUTO TARGET", () => $"Memória experimental · raio: {_config.AutoTarget.RadiusTiles:0.#} tiles\nIgnorar própria vila: {(_config.AutoTarget.IgnoreSameVillage ? "sim" : "não")}", ConfigureAutoTarget);
+		AddCard(1, 2, "SMART TARGET", () => $"Segurar {_config.SmartTarget.HoldKey} · raio: {_config.SmartTarget.RadiusTiles:0.#} tiles\nOutras vilas conhecidas", ConfigureSmartTarget);
 		return grid;
 
-		void AddCard(int column, int row, string title, Func<string> summary, Action configure, int span = 1)
+		void AddCard(int column, int row, string title, Func<string> summary, Action configure)
 		{
 			var card = new TableLayoutPanel
 			{
@@ -789,7 +789,6 @@ public sealed class Form1 : Form
 			edit.Click += (_, _) => configure();
 			card.Controls.Add(edit, 0, 2);
 			grid.Controls.Add(card, column, row);
-			if (span > 1) grid.SetColumnSpan(card, span);
 		}
 	}
 
