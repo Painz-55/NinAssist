@@ -52,8 +52,58 @@ public sealed class CombatAssistTests
         {
             clock.Advance(at - clock.NowMs); engine.Update(Frame(at), true, false);
         }
-        Assert.Equal(new[] { (0L, CombatAction.Attack), (1L, CombatAction.Tool), (200L, CombatAction.Attack),
-            (500L, CombatAction.Attack), (501L, CombatAction.Tool), (10000L, CombatAction.Attack) }, sent);
+        Assert.Equal(new[] { (0L, CombatAction.Attack), (0L, CombatAction.Tool), (200L, CombatAction.Attack),
+            (500L, CombatAction.Attack), (500L, CombatAction.Tool),
+            (10000L, CombatAction.Attack), (10000L, CombatAction.Tool) }, sent);
+    }
+
+    [Fact]
+    public void PairOnlyWhenToolHasFreshFrontalGeometryAndItsOwnPermission()
+    {
+        var clock = new SimulatedClock(0);
+        var sent = new List<CombatAction>();
+        var engine = new AutoAttackToolEngine(clock, Settings, (action, _) =>
+        { sent.Add(action); return ActionResult.Ok(); });
+        engine.Update(Frame(facing: Direction.Left), true, true, false);
+        Assert.Equal([CombatAction.Attack], sent);
+        clock.Advance(200);
+        engine.Update(Frame(200), true, false, false);
+        Assert.Equal([CombatAction.Attack, CombatAction.Attack], sent);
+        clock.Advance(1);
+        engine.Update(Frame(201), false, true, false);
+        Assert.Equal([CombatAction.Attack, CombatAction.Attack, CombatAction.Tool], sent);
+    }
+
+    [Fact]
+    public void ToolWaitsForNewFrameIfAttackDispatchAgesTheOrientationSample()
+    {
+        var clock = new SimulatedClock(0);
+        var sent = new List<CombatAction>();
+        var engine = new AutoAttackToolEngine(clock, Settings, (action, _) =>
+        {
+            sent.Add(action);
+            if (action == CombatAction.Attack) clock.Advance(90);
+            return ActionResult.Ok();
+        });
+        engine.Update(Frame(), true, true, false);
+        Assert.Equal([CombatAction.Attack], sent);
+        engine.Update(Frame(90), true, true, false);
+        Assert.Equal([CombatAction.Attack, CombatAction.Tool], sent);
+    }
+
+    [Fact]
+    public void ReadyToolWaitsBrieflyForNextMeleeAttemptInsteadOfFiringLateByItself()
+    {
+        var clock = new SimulatedClock(0);
+        var settings = Settings with { AttackIntervalMs = 80, ToolIntervalMs = 300 };
+        var sent = new List<(long At, CombatAction Action)>();
+        var engine = new AutoAttackToolEngine(clock, settings, (action, _) =>
+        { sent.Add((clock.NowMs, action)); return ActionResult.Ok(); });
+        foreach (var at in new long[] { 0, 80, 160, 240, 300, 320 })
+        { clock.Advance(at - clock.NowMs); engine.Update(Frame(at), true, true, false); }
+        Assert.Equal(new[] { (0L, CombatAction.Attack), (0L, CombatAction.Tool),
+            (80L, CombatAction.Attack), (160L, CombatAction.Attack), (240L, CombatAction.Attack),
+            (320L, CombatAction.Attack), (320L, CombatAction.Tool) }, sent);
     }
 
     [Fact]

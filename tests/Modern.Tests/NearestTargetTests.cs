@@ -256,8 +256,10 @@ public class NearestTargetTests
 		var currentTrial = steamIntegrated with { Id = "LOCAL TRIAL Steam Raizen 04C20C73 2026-11-29",
 			Sha256 = "04C20C738088F6A0A15DAFA337320AEAE3124BD60E922C6521ECD154186FB716",
 			CommonSha256 = "38E0E8DCDBCE69283C864F105707DCA9304E668090D96B8BFD661BCAAC3FD186",
+			PunishComboRequiresTarget = false,
 			SelectedTarget = new("cJu1q9SNnGA", "uKbfB8cNZT6", "YHGfBBQwQjk", 1) };
 		Assert.True(NinOnlineAutoAssist.App.LocalTrialPolicy.CanActuate(currentTrial));
+		Assert.False(NinOnlineAutoAssist.App.LocalTrialPolicy.CanActuate(currentTrial with { PunishComboRequiresTarget = true }));
 		Assert.False(NinOnlineAutoAssist.App.LocalTrialPolicy.CanActuate(currentTrial with { SelectedTarget = currentTrial.SelectedTarget! with { Index = "wrong" } }));
 		Assert.False(NinOnlineAutoAssist.App.LocalTrialPolicy.CanActuate(currentTrial with { ValidatedAttackModes = ["Melee"] }));
 		Assert.False(NinOnlineAutoAssist.App.LocalTrialPolicy.CanActuate(currentTrial with { CommonSha256 = new string('0', 64) }));

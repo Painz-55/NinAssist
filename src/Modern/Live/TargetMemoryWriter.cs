@@ -38,6 +38,7 @@ public sealed class TargetMemoryWriter : IDisposable
 	private const string CurrentSteamOfficialId = "Nin Online Steam 57668CBF (validated core; restricted)";
 	private const string NewSteamHash = "04C20C738088F6A0A15DAFA337320AEAE3124BD60E922C6521ECD154186FB716";
 	private const string NewSteamCommonHash = "38E0E8DCDBCE69283C864F105707DCA9304E668090D96B8BFD661BCAAC3FD186";
+	private const string NewSteamOfficialId = "Nin Online Steam 04C20C73 (validated integrated)";
 
 	[DllImport("kernel32.dll", SetLastError = true)]
 	private static extern nint OpenProcess(uint access, bool inherit, int pid);
@@ -78,7 +79,7 @@ public sealed class TargetMemoryWriter : IDisposable
 			profile.ValidatedAttackModes.Length == 0 &&
 			profile.SelectedTarget is { GlobalObject: "Ku0ZF1aWYsJ", Kind: "nJ5VIOJ8p8E", Index: "mpsVI6aspnF", PlayerKind: 1 };
 		bool newSteamTrial = profile is { ExternalProfile: true, ExperimentalTrial: true, ActuationValidated: false,
-			Id: "LOCAL TRIAL Steam Raizen 04C20C73 2026-11-29", PunishComboValidated: true, PunishComboRequiresTarget: true } &&
+			Id: "LOCAL TRIAL Steam Raizen 04C20C73 2026-11-29", PunishComboValidated: true, PunishComboRequiresTarget: false } &&
 			profile.Sha256 == NewSteamHash && profile.CommonSha256 == NewSteamCommonHash &&
 			profile.ValidatedInputKinds.SequenceEqual(["Turning", "Punish", "Attack", "Tool", "Follow", "Stamina", "CastTurning", "TargetMemory"]) &&
 			profile.ValidatedAttackModes.SequenceEqual(["Melee", "Fan"]) &&
@@ -96,18 +97,24 @@ public sealed class TargetMemoryWriter : IDisposable
 			profile.ValidatedInputKinds.SequenceEqual(["Turning", "Stamina", "TargetMemory"]) &&
 			profile.ValidatedAttackModes.Length == 0 &&
 			profile.SelectedTarget is { GlobalObject: "Ku0ZF1aWYsJ", Kind: "nJ5VIOJ8p8E", Index: "mpsVI6aspnF", PlayerKind: 1 };
-		bool restrictedLayout = trial || steamOfficial || currentSteamOfficial;
-		bool steamLayout = steamTrial || steamOfficial || currentSteamTrial || currentSteamOfficial || newSteamTrial;
+		bool newSteamOfficial = profile is { ExternalProfile: true, ExperimentalTrial: false, ActuationValidated: true,
+			Id: NewSteamOfficialId, PunishComboValidated: true, PunishComboRequiresTarget: false } &&
+			profile.Sha256 == NewSteamHash && profile.CommonSha256 == NewSteamCommonHash &&
+			profile.ValidatedInputKinds.SequenceEqual(["Turning", "Punish", "Attack", "Tool", "Follow", "Stamina", "CastTurning", "TargetMemory"]) &&
+			profile.ValidatedAttackModes.SequenceEqual(["Melee", "Fan"]) &&
+			profile.SelectedTarget is { GlobalObject: "cJu1q9SNnGA", Kind: "uKbfB8cNZT6", Index: "YHGfBBQwQjk", PlayerKind: 1 };
+		bool restrictedLayout = trial || steamOfficial || currentSteamOfficial || newSteamOfficial;
+		bool steamLayout = steamTrial || steamOfficial || currentSteamTrial || currentSteamOfficial || newSteamTrial || newSteamOfficial;
 		if (profile is null || frame is null || candidate is null || gate is null ||
 			!profile.ExternalProfile || !(profile.ActuationValidated && !profile.ExperimentalTrial || trial) ||
 			!profile.ValidatedInputKinds.Contains(nameof(LiveInputKind.TargetMemory), StringComparer.Ordinal) ||
-			!(profile.Sha256.Equals(TestedHash, StringComparison.OrdinalIgnoreCase) || trial || steamOfficial || currentSteamOfficial) ||
+			!(profile.Sha256.Equals(TestedHash, StringComparison.OrdinalIgnoreCase) || trial || steamOfficial || currentSteamOfficial || newSteamOfficial) ||
 			profile.SelectedTarget is not { PlayerKind: 1 } fields || IntPtr.Size != 8 || !gate())
 			return ActionResult.Rejected("Build, perfil ou autorização de escrita inválidos");
 		if (restrictedLayout && (frame.Map != 190 || frame.PlayerName != "Raizen Kaen" ||
 			frame.Snapshot.Player.Id.Split(':').LastOrDefault() != "Raizen Kaen"))
 			return ActionResult.Rejected("Steam restrita a Raizen no mapa 190");
-		if ((currentSteamTrial || newSteamTrial) && candidate.Id.Split(':').LastOrDefault() != "KageSlayer")
+		if ((currentSteamTrial || newSteamTrial || newSteamOfficial) && candidate.Id.Split(':').LastOrDefault() != "KageSlayer")
 			return ActionResult.Rejected("Ensaio Steam restrito a KageSlayer; nenhum outro alvo autorizado");
 		if (trial && (_trialWriteCount >= 2 || _trialWriteCount == 1 && !_trialFirstConfirmed))
 			return ActionResult.Rejected("Ensaio local aguardando confirmação ou limite de duas escritas atingido");

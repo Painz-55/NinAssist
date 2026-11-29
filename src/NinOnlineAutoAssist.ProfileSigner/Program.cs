@@ -15,7 +15,9 @@ if (keyFile.StartsWith(repo, StringComparison.OrdinalIgnoreCase))
     throw new InvalidOperationException("Guarde a chave privada fora do repositório.");
 using var key = ECDsa.Create();
 key.ImportFromPem(File.ReadAllText(keyFile));
-if (!key.ExportSubjectPublicKeyInfoPem().AsSpan().Trim().SequenceEqual(SignedProfileCatalog.PublicKey.AsSpan().Trim()))
+using var publishedKey = ECDsa.Create();
+publishedKey.ImportFromPem(SignedProfileCatalog.PublicKey);
+if (!key.ExportSubjectPublicKeyInfo().AsSpan().SequenceEqual(publishedKey.ExportSubjectPublicKeyInfo()))
     throw new InvalidOperationException("A chave não corresponde à chave pública embutida no aplicativo.");
 var payload = File.ReadAllBytes(manifest);
 using var json = JsonDocument.Parse(payload);

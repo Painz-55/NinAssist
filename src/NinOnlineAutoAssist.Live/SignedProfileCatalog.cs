@@ -94,7 +94,7 @@ public static class SignedProfileCatalog
                  element.GetProperty("ValidatedAttackModes").GetArrayLength() == 0 ||
                  actions.GetArrayLength() == 8 &&
                  actions.EnumerateArray().Select(a => a.GetString()).SequenceEqual(new[] { "Turning", "Punish", "Attack", "Tool", "Follow", "Stamina", "CastTurning", "TargetMemory" }) &&
-                 element.GetProperty("PunishComboValidated").GetBoolean() && element.GetProperty("PunishComboRequiresTarget").GetBoolean() &&
+				element.GetProperty("PunishComboValidated").GetBoolean() && element.GetProperty("PunishComboRequiresTarget").GetBoolean() &&
                  element.GetProperty("ValidatedAttackModes").EnumerateArray().Select(a => a.GetString()).SequenceEqual(new[] { "Melee", "Fan" })) &&
                 selected.ValueKind == JsonValueKind.Object &&
                 selected.GetProperty("GlobalObject").GetString() == "F3miMmd6RE4" &&
@@ -136,15 +136,26 @@ public static class SignedProfileCatalog
                 element.GetProperty("Id").GetString() == "LOCAL TRIAL Steam Raizen 04C20C73 2026-11-29" &&
                 actions.EnumerateArray().Select(a => a.GetString()).SequenceEqual(new[] { "Turning", "Punish", "Attack", "Tool", "Follow", "Stamina", "CastTurning", "TargetMemory" }) &&
                 element.GetProperty("ValidatedAttackModes").EnumerateArray().Select(a => a.GetString()).SequenceEqual(new[] { "Melee", "Fan" }) &&
-                element.GetProperty("PunishComboValidated").GetBoolean() && element.GetProperty("PunishComboRequiresTarget").GetBoolean() &&
+                element.GetProperty("PunishComboValidated").GetBoolean() && !element.GetProperty("PunishComboRequiresTarget").GetBoolean() &&
                 selected.ValueKind == JsonValueKind.Object && selected.GetProperty("PlayerKind").GetInt32() == 1 &&
                 selected.GetProperty("GlobalObject").GetString() == "cJu1q9SNnGA" &&
                 selected.GetProperty("Kind").GetString() == "uKbfB8cNZT6" && selected.GetProperty("Index").GetString() == "YHGfBBQwQjk";
             if (trial && gameHash == "04C20C738088F6A0A15DAFA337320AEAE3124BD60E922C6521ECD154186FB716" && !newSteamTrial)
                 throw new InvalidOperationException("New Steam trial restricted to exact build, target schema and integrated input list");
-            if (!trial && gameHash == "04C20C738088F6A0A15DAFA337320AEAE3124BD60E922C6521ECD154186FB716" &&
-                element.GetProperty("ActuationValidated").GetBoolean())
-                throw new InvalidOperationException("New Steam build has no approved official actuation profile");
+            var newSteamOfficial = !trial && element.GetProperty("ActuationValidated").GetBoolean() &&
+                gameHash == "04C20C738088F6A0A15DAFA337320AEAE3124BD60E922C6521ECD154186FB716" &&
+                commonHash == "38E0E8DCDBCE69283C864F105707DCA9304E668090D96B8BFD661BCAAC3FD186" &&
+                element.GetProperty("Id").GetString() == "Nin Online Steam 04C20C73 (validated integrated)" &&
+                actions.EnumerateArray().Select(a => a.GetString()).SequenceEqual(new[] { "Turning", "Punish", "Attack", "Tool", "Follow", "Stamina", "CastTurning", "TargetMemory" }) &&
+                element.GetProperty("ValidatedAttackModes").EnumerateArray().Select(a => a.GetString()).SequenceEqual(new[] { "Melee", "Fan" }) &&
+                element.GetProperty("PunishComboValidated").GetBoolean() && !element.GetProperty("PunishComboRequiresTarget").GetBoolean() &&
+                selected.ValueKind == JsonValueKind.Object && selected.GetProperty("PlayerKind").GetInt32() == 1 &&
+                selected.GetProperty("GlobalObject").GetString() == "cJu1q9SNnGA" &&
+                selected.GetProperty("Kind").GetString() == "uKbfB8cNZT6" && selected.GetProperty("Index").GetString() == "YHGfBBQwQjk" &&
+                element.GetProperty("SelectedIndex").ValueKind == JsonValueKind.Null &&
+                element.GetProperty("Facing").GetString() == "viZfxkH964g" && element.GetProperty("Village").GetString() == "wI7fWJvqxcM";
+            if (!trial && gameHash == "04C20C738088F6A0A15DAFA337320AEAE3124BD60E922C6521ECD154186FB716" && !newSteamOfficial)
+                throw new InvalidOperationException("New Steam official profile must match the exact integrated schema");
             var currentSteamOfficial = !trial && element.GetProperty("ActuationValidated").GetBoolean() &&
                 gameHash == "57668CBF395C8A503ABA85C8D7181D5712701F7C88ADF5B6EA49EF54DCEEEC89" &&
                 commonHash == "4DB42166C9D1919083E5B03757B9E8D166145E9C39A410AC22415F1D71171DEB" &&
@@ -174,7 +185,7 @@ public static class SignedProfileCatalog
                 gameHash == "349E3190B1D5CB27E10E8CB88AD2402857567989BB069115B80B264060DAB525" && !steamOfficial)
                 throw new InvalidOperationException("Steam official profile must be restricted to validated core and exact target schema");
             if (actions.EnumerateArray().Any(a => a.GetString() == "TargetMemory") &&
-                (gameHash != "5F1A25276A4FF5AC42C58E55B491191ECD0240F1C8202190A57E199CA4F59634" && !targetTrial && !steamOfficial && !currentSteamTrial && !currentSteamOfficial && !newSteamTrial &&
+                (gameHash != "5F1A25276A4FF5AC42C58E55B491191ECD0240F1C8202190A57E199CA4F59634" && !targetTrial && !steamOfficial && !currentSteamTrial && !currentSteamOfficial && !newSteamTrial && !newSteamOfficial &&
                  !(trial && gameHash == "349E3190B1D5CB27E10E8CB88AD2402857567989BB069115B80B264060DAB525" &&
                    element.GetProperty("Id").GetString() is "LOCAL TRIAL Steam Raizen TargetMemory 2026-11-26" or "LOCAL TRIAL Steam Integrated Raizen 2026-11-26") ||
                  selected.ValueKind != JsonValueKind.Object || selected.GetProperty("PlayerKind").GetInt32() != 1))

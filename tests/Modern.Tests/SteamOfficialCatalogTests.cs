@@ -16,7 +16,7 @@ public class SteamOfficialCatalogTests
             CommonSha256 = "38E0E8DCDBCE69283C864F105707DCA9304E668090D96B8BFD661BCAAC3FD186",
             ExternalProfile = true, ExperimentalTrial = true, ActuationValidated = false,
             ValidatedInputKinds = ["Turning", "Punish", "Attack", "Tool", "Follow", "Stamina", "CastTurning", "TargetMemory"],
-            ValidatedAttackModes = ["Melee", "Fan"], PunishComboValidated = true, PunishComboRequiresTarget = true,
+            ValidatedAttackModes = ["Melee", "Fan"], PunishComboValidated = true, PunishComboRequiresTarget = false,
             SelectedIndex = null, SelectedTarget = new("cJu1q9SNnGA", "uKbfB8cNZT6", "YHGfBBQwQjk", 1)
         };
         GameMemoryProfile? Verify(GameMemoryProfile candidate)
@@ -27,10 +27,31 @@ public class SteamOfficialCatalogTests
                 key.ExportSubjectPublicKeyInfoPem(), candidate.Sha256, candidate.CommonSha256);
         }
         Assert.NotNull(Verify(trial));
+        Assert.Throws<InvalidOperationException>(() => Verify(trial with { PunishComboRequiresTarget = true }));
         Assert.Throws<InvalidOperationException>(() => Verify(trial with { SelectedTarget = trial.SelectedTarget! with { Index = "wrong" } }));
         Assert.Throws<InvalidOperationException>(() => Verify(trial with { ValidatedAttackModes = ["Melee"] }));
         Assert.Throws<InvalidOperationException>(() => Verify(trial with { CommonSha256 = new string('0', 64) }));
         Assert.Throws<InvalidOperationException>(() => Verify(trial with { ExperimentalTrial = false, ActuationValidated = true, Id = "official" }));
+    }
+
+    [Fact]
+    public void NewSteamPackagedProfileIsSignedExactAndTargetlessOnlyForPunish()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "compatibility", "package-profiles.json");
+        var profile = SignedProfileCatalog.VerifyAndSelect(File.ReadAllBytes(path),
+            Convert.FromBase64String(File.ReadAllText(path + ".sig").Trim()), SignedProfileCatalog.PublicKey,
+            "04C20C738088F6A0A15DAFA337320AEAE3124BD60E922C6521ECD154186FB716",
+            "38E0E8DCDBCE69283C864F105707DCA9304E668090D96B8BFD661BCAAC3FD186");
+        Assert.NotNull(profile);
+        Assert.Equal("Nin Online Steam 04C20C73 (validated integrated)", profile.Id);
+        Assert.True(profile.ActuationValidated);
+        Assert.False(profile.ExperimentalTrial);
+        Assert.Equal(["Turning", "Punish", "Attack", "Tool", "Follow", "Stamina", "CastTurning", "TargetMemory"], profile.ValidatedInputKinds);
+        Assert.Equal(["Melee", "Fan"], profile.ValidatedAttackModes);
+        Assert.True(profile.PunishComboValidated);
+        Assert.False(profile.PunishComboRequiresTarget);
+        Assert.Null(profile.SelectedIndex);
+        Assert.Equal("viZfxkH964g", profile.Facing);
     }
 
     [Fact]

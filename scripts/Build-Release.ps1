@@ -33,11 +33,20 @@ if ($currentSteam.Count -gt 1 -or @($currentSteam | Where-Object {
 }).Count -ne 0) { throw 'Perfil Steam atual do pacote excede a validação restrita.' }
 if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw 'Use uma versão estável nova: 1.1.0, 1.1.1 etc.' }
 if ($Version -eq '1.2.6') {
-    if ($currentSteam.Count -ne 1 -or
-        (@($currentSteam[0].ValidatedInputKinds) -join ',') -ne 'Turning,Punish,Attack,Tool,Follow,Stamina,CastTurning,TargetMemory' -or
-        (@($currentSteam[0].ValidatedAttackModes) -join ',') -ne 'Melee,Fan' -or
-        $currentSteam[0].PunishComboValidated -ne $true -or
-        $currentSteam[0].PunishComboRequiresTarget -ne $true) {
+    $releaseSteam = @($packagedProfiles.profiles | Where-Object { $_.Sha256 -eq '04C20C738088F6A0A15DAFA337320AEAE3124BD60E922C6521ECD154186FB716' })
+    if ($releaseSteam.Count -ne 1 -or
+        $releaseSteam[0].CommonSha256 -ne '38E0E8DCDBCE69283C864F105707DCA9304E668090D96B8BFD661BCAAC3FD186' -or
+        $releaseSteam[0].Id -ne 'Nin Online Steam 04C20C73 (validated integrated)' -or
+        $releaseSteam[0].ActuationValidated -ne $true -or $releaseSteam[0].ExperimentalTrial -ne $false -or
+        (@($releaseSteam[0].ValidatedInputKinds) -join ',') -ne 'Turning,Punish,Attack,Tool,Follow,Stamina,CastTurning,TargetMemory' -or
+        (@($releaseSteam[0].ValidatedAttackModes) -join ',') -ne 'Melee,Fan' -or
+        $releaseSteam[0].PunishComboValidated -ne $true -or
+        $releaseSteam[0].PunishComboRequiresTarget -ne $false -or
+        $releaseSteam[0].SelectedTarget.GlobalObject -ne 'cJu1q9SNnGA' -or
+        $releaseSteam[0].SelectedTarget.Kind -ne 'uKbfB8cNZT6' -or
+        $releaseSteam[0].SelectedTarget.Index -ne 'YHGfBBQwQjk' -or
+        $releaseSteam[0].SelectedTarget.PlayerKind -ne 1 -or $releaseSteam[0].SelectedIndex -ne $null -or
+        $releaseSteam[0].Facing -ne 'viZfxkH964g' -or $releaseSteam[0].Village -ne 'wI7fWJvqxcM') {
         throw 'v1.2.6 exige perfil exato com todos os módulos visíveis validados; não publicar release parcial.'
     }
 }

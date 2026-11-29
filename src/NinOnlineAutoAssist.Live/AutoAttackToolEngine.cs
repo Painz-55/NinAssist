@@ -83,14 +83,13 @@ public sealed class AutoAttackToolEngine
     private readonly Func<LiveFrame, Direction, ActionResult>? _prepareAttack;
     private readonly CombatAssistSettings _settings;
     private long? _lastAttack, _lastTool;
-    private bool _preferTool;
     public string Status { get; private set; } = "AA/Tool OFF";
 
     public AutoAttackToolEngine(IMonotonicClock clock, CombatAssistSettings settings,
         Func<CombatAction, string, ActionResult> execute, Func<LiveFrame, Direction, ActionResult>? prepareAttack = null)
     { settings.Validate(); _clock = clock; _settings = settings; _execute = execute; _prepareAttack = prepareAttack; }
 
-    public void Reset() { _lastAttack = _lastTool = null; _preferTool = false; Status = "AA/Tool OFF"; }
+    public void Reset() { _lastAttack = _lastTool = null; Status = "AA/Tool OFF"; }
 
     public void Update(LiveFrame? frame, bool allowed, bool higherPriorityBusy)
         => Update(frame, allowed, allowed, higherPriorityBusy);
@@ -111,9 +110,13 @@ public sealed class AutoAttackToolEngine
                 : frontalFresh && attackDirection != Direction.None && _prepareAttack is not null);
         var tool = toolAllowed && _settings.UseTool && (_lastTool is null || now - _lastTool >= _settings.ToolIntervalMs) &&
             frontalFresh && CombatGeometry.InRange(frame, CombatAction.Tool, _settings);
+        if (tool && !attack && attackAllowed && _settings.UseAttack && _settings.AttackMode == AutoAttackMode.Melee &&
+            CombatGeometry.InRange(frame, CombatAction.Attack, _settings) && _lastAttack is long lastAttack &&
+            _settings.AttackIntervalMs - (now - lastAttack) is > 0 and <= 100)
+        { Status = "AA/Tool: Tool pronta; aguardando até 100 ms pelo próximo AA para parear"; return; }
         if (!attack && !tool) { Status = frontalFresh ? "AA/Tool: aguardando intervalo/alcance/alinhamento frontal"
             : "AA/Tool: aguardando leitura rápida de direção (sem gastar intervalo)"; return; }
-        var selected = tool && (!attack || _preferTool) ? CombatAction.Tool : CombatAction.Attack;
+        var selected = attack ? CombatAction.Attack : CombatAction.Tool;
         if (selected == CombatAction.Attack && _settings.AttackMode == AutoAttackMode.Fan)
         {
             var prepared = _prepareAttack!(frame, attackDirection);
@@ -122,8 +125,15 @@ public sealed class AutoAttackToolEngine
         // Timestamp every attempt, including refusal: never spin SendInput on a held/manual key or bind fault.
         if (selected == CombatAction.Attack) _lastAttack = now; else _lastTool = now;
         var result = _execute(selected, selected == CombatAction.Attack ? _settings.AttackKey : _settings.ToolKey);
-        _preferTool = selected == CombatAction.Attack;
         var label = selected == CombatAction.Attack ? $"AA {_settings.AttackMode}" : "Tool";
         Status = result.Accepted ? $"{label}: tecla enviada; efeito/acerto NÃO confirmado" : $"{label}: {result.Reason}";
+        if (selected == CombatAction.Attack && result.Accepted && tool && CombatDispatchFreshness.Allows(frame, _clock.NowMs))
+        {
+            // The caller rechecks the independent Tool safety gate at dispatch.
+            _lastTool = _clock.NowMs;
+            var toolResult = _execute(CombatAction.Tool, _settings.ToolKey);
+            Status += toolResult.Accepted ? " + Tool: tecla enviada na mesma janela; efeito/acerto NÃO confirmado"
+                : " + Tool: " + toolResult.Reason;
+        }
     }
 }

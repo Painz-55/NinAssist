@@ -19,8 +19,6 @@ public sealed class AutoAttackToolEngine
 
 	private long? _lastTool;
 
-	private bool _preferTool;
-
 	public string Status { get; private set; } = "AA/Tool OFF";
 
 	public AutoAttackToolEngine(IMonotonicClock clock, CombatAssistSettings settings, Func<CombatAction, string, ActionResult> execute, Func<LiveFrame, Direction, ActionResult>? prepareAttack = null)
@@ -35,7 +33,6 @@ public sealed class AutoAttackToolEngine
 	public void Reset()
 	{
 		_lastAttack = (_lastTool = null);
-		_preferTool = false;
 		Status = "AA/Tool OFF";
 	}
 
@@ -96,12 +93,22 @@ public sealed class AutoAttackToolEngine
 			num2 = 0;
 		}
 		bool flag5 = ((uint)num2 & (flag3 ? 1u : 0u)) != 0 && CombatGeometry.InRange(frame, CombatAction.Tool, _settings);
+		if (flag5 && !flag4 && attackAllowed && _settings.UseAttack &&
+			_settings.AttackMode == AutoAttackMode.Melee &&
+			CombatGeometry.InRange(frame, CombatAction.Attack, _settings) &&
+			_lastAttack.HasValue && _settings.AttackIntervalMs - (nowMs - _lastAttack.Value) is > 0 and <= 100)
+		{
+			Status = "AA/Tool: Tool pronta; aguardando até 100 ms pelo próximo AA para parear";
+			return;
+		}
 		if (!flag4 && !flag5)
 		{
 			Status = (flag3 ? "AA/Tool: aguardando intervalo/alcance/alinhamento frontal" : "AA/Tool: aguardando leitura rápida de direção (sem gastar intervalo)");
 			return;
 		}
-		CombatAction combatAction = ((flag5 && (!flag4 || _preferTool)) ? CombatAction.Tool : CombatAction.Attack);
+		// A ready AA must not force a ready Tool into another polling cycle.
+		// Only pair when the Tool has its own fresh frontal geometry and permission.
+		CombatAction combatAction = flag4 ? CombatAction.Attack : CombatAction.Tool;
 		flag = combatAction == CombatAction.Attack;
 		if (flag)
 		{
@@ -127,8 +134,17 @@ public sealed class AutoAttackToolEngine
 			_lastTool = nowMs;
 		}
 		ActionResult actionResult2 = _execute(combatAction, (combatAction == CombatAction.Attack) ? _settings.AttackKey : _settings.ToolKey);
-		_preferTool = combatAction == CombatAction.Attack;
 		string text = ((combatAction == CombatAction.Attack) ? $"AA {_settings.AttackMode}" : "Tool");
 		Status = (actionResult2.Accepted ? (text + ": tecla enviada; efeito/acerto NÃO confirmado") : (text + ": " + actionResult2.Reason));
+		if (combatAction == CombatAction.Attack && actionResult2.Accepted && flag5 &&
+			CombatDispatchFreshness.Allows(frame, _clock.NowMs))
+		{
+			// DispatchCombat rechecks the current frame, target, focus, F12 and Tool gate.
+			_lastTool = _clock.NowMs;
+			ActionResult toolResult = _execute(CombatAction.Tool, _settings.ToolKey);
+			Status += toolResult.Accepted
+				? " + Tool: tecla enviada na mesma janela; efeito/acerto NÃO confirmado"
+				: " + Tool: " + toolResult.Reason;
+		}
 	}
 }
